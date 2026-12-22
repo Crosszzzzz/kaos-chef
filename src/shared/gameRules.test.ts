@@ -6,10 +6,12 @@ import {
   canAddIngredientToPlate,
   chopIngredient,
   classifyPlayerProfile,
+  computeGhostFactor,
   computeTelemetryScores,
   cookIngredient,
   createEmptyCounters,
   getPlatformAt,
+  GHOST_MIN_OPACITY,
   isOverGap,
   matchDishFromContents,
   pickSafeRespawn,
@@ -109,6 +111,17 @@ test('No-Touch Conflict curse triggers stun only when cursed pair collides', () 
   );
   assert.equal(hitSafe.collided, true);
   assert.equal(hitSafe.triggeredCurse, false);
+});
+
+test('levels are 30s bursts and chefs fade ghostly when overlapping', () => {
+  for (const level of LEVELS) {
+    assert.equal(level.duration, 30, `Level ${level.id} must last 30 seconds`);
+  }
+  assert.equal(computeGhostFactor(2.5), 0);
+  assert.ok(computeGhostFactor(0.8) > 0 && computeGhostFactor(0.8) < 1);
+  assert.equal(computeGhostFactor(0.45), 1);
+  assert.equal(computeGhostFactor(0), 1);
+  assert.ok(GHOST_MIN_OPACITY > 0 && GHOST_MIN_OPACITY < 1);
 });
 
 test('station collision prevents walking through kitchen counters', () => {

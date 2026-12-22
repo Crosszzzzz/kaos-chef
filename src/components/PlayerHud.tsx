@@ -152,7 +152,7 @@ export function PlayerHud({
             {/* Timer */}
             <div
               className={`px-3 py-1.5 rounded-xl border-2 flex items-center gap-1.5 ${
-                snap.timeLeft <= 20
+                snap.timeLeft <= 10
                   ? 'bg-[#6b1414]/95 border-[#ff5252] text-[#fff0f0]'
                   : 'bg-[#2a140a]/92 border-[#f5b867]/50 text-[#fff6ea]'
               }`}

@@ -9,8 +9,10 @@ import {
 } from '../shared/types';
 import { TILE_SIZE } from '../shared/levels';
 import {
+  computeGhostFactor,
   findNearestInteractStation,
   getPlatformAt,
+  GHOST_MIN_OPACITY,
   MOVE_SPEED,
   PLAYER_RADIUS,
   RESPAWN_DURATION,
@@ -37,6 +39,30 @@ const _scale = new THREE.Vector3();
 function serializeItem(item: ItemState | null): string {
   if (!item) return 'empty';
   return `${item.kind}:${item.ingredient || ''}:${(item.contents || []).join(',')}:${item.burnt ? 1 : 0}:${(item.cookProgress || 0) >= 0.95 ? 1 : 0}`;
+}
+
+/**
+ * Applies the ghost pass-through look to a chef rig: 0 = solid, 1 = fully translucent.
+ * Ghosted chefs skip depth writes so overlapping bodies read cleanly as see-through.
+ */
+function applyChefGhost(rig: ChefRig, ghost: number) {
+  const opacityFactor = 1 - ghost * (1 - GHOST_MIN_OPACITY);
+  const depthWrite = ghost < 0.05;
+  for (const gm of rig.ghostMats) {
+    const mat = gm.mat as THREE.MeshStandardMaterial;
+    const targetOpacity = gm.baseOpacity * opacityFactor;
+    if (Math.abs(mat.opacity - targetOpacity) > 0.002) {
+      mat.opacity = targetOpacity;
+    }
+    if (mat.depthWrite !== depthWrite) {
+      mat.depthWrite = depthWrite;
+    }
+  }
+  // Held items phase out mid-crossing so overlapping props don't clutter the view.
+  const showItem = ghost < 0.7;
+  if (rig.itemAnchor.visible !== showItem) {
+    rig.itemAnchor.visible = showItem;
+  }
 }
 
 export interface LocalInputState {
@@ -89,6 +115,7 @@ export class KitchenEngine {
       errZ: number;
       wasRespawning: boolean;
       wasStunned: boolean;
+      ghost: number;
       lastSeqRecorded: number;
       lastLevelKey: string;
       history: Array<{ seq: number; x: number; z: number }>;
@@ -498,13 +525,21 @@ export class KitchenEngine {
 
   public updateSnapshot(snap: RoomSnapshot) {
     this.latestSnapshot = snap;
+    // Background ambient music: louder while playing, softer on pause/menus,
+    // with a gentle "pressure" layer that swells as the level timer runs down.
+    gameAudio.setPhase(snap.phase);
+    gameAudio.setPressure(
+      snap.phase === 'playing' && snap.duration > 0
+        ? Math.max(0, Math.min(1, 1 - snap.timeLeft / Math.max(1, snap.duration * 0.45)))
+        : 0
+    );
     const key = `${snap.levelIndex}:${snap.cols}x${snap.rows}:${snap.levelTheme}`;
     if (key !== this.currentLevelKey) {
       this.buildLevel(snap);
     }
 
     // Handle one-shot audio & visual burst events
-    if (snap.phase === 'playing' || snap.phase === 'title') {
+    if (snap.phase === 'playing' || snap.phase === 'title' || snap.phase === 'peer_eval') {
       for (const ev of snap.events) {
         if (this.seenSoundIds.has(ev.id)) continue;
         this.seenSoundIds.add(ev.id);
@@ -512,7 +547,8 @@ export class KitchenEngine {
           const first = this.seenSoundIds.values().next().value;
           if (first) this.seenSoundIds.delete(first);
         }
-        if (snap.phase === 'playing') {
+        // level_clear fires on the very snapshot that switches phase to peer_eval.
+        if (snap.phase === 'playing' || ev.kind === 'level_clear') {
           gameAudio.play(ev.kind);
         }
         const ex = ev.x ?? 0;
@@ -625,6 +661,7 @@ export class KitchenEngine {
           errZ: 0,
           wasRespawning: p.respawnTimer > 0,
           wasStunned: p.stunTimer > 0,
+          ghost: 0,
           lastSeqRecorded: -1,
           lastLevelKey: this.currentLevelKey,
           history: [],
@@ -1080,6 +1117,32 @@ export class KitchenEngine {
         const pulse = 0.94 + Math.sin(t * 10) * 0.1;
         rig.curseRing.scale.set(pulse, pulse, 1);
       }
+    }
+
+    // Ghost pass-through look: chefs go translucent while their bodies overlap another chef,
+    // then fade back to solid once they separate.
+    for (const p of snap.players) {
+      const rig = this.chefRigs.get(p.id);
+      const interp = this.chefInterp.get(p.id);
+      if (!rig || !interp) continue;
+      if (p.respawnTimer > 0) {
+        interp.ghost = 0;
+        applyChefGhost(rig, 0);
+        continue;
+      }
+      const px = interp.x + interp.errX;
+      const pz = interp.z + interp.errZ;
+      let targetGhost = 0;
+      for (const other of snap.players) {
+        if (other.id === p.id || other.respawnTimer > 0) continue;
+        const oi = this.chefInterp.get(other.id);
+        if (!oi) continue;
+        const d = Math.hypot(px - (oi.x + oi.errX), pz - (oi.z + oi.errZ));
+        targetGhost = Math.max(targetGhost, computeGhostFactor(d));
+      }
+      interp.ghost = THREE.MathUtils.damp(interp.ghost, targetGhost, targetGhost > interp.ghost ? 18 : 7, dt);
+      if (interp.ghost < 0.01) interp.ghost = 0;
+      applyChefGhost(rig, interp.ghost);
     }
 
     // Glowing electric tether beam linking the two cursed players

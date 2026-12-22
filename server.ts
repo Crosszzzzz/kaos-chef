@@ -1205,47 +1205,35 @@ function tickRoom(room: RoomState, dt: number) {
     p.telemetryScores = computeTelemetryScores(p.counters);
   }
 
-  // Resolve Player-to-Player collisions & No-Touch Conflict Curse!
+  // Chefs are "ghosts": they pass through each other freely (no separation, no stuck bots).
+  // The only interaction left is the No-Touch Conflict Curse: if the cursed pair touches, both get stunned.
   for (let i = 0; i < room.players.length; i++) {
     for (let j = i + 1; j < room.players.length; j++) {
       const a = room.players[i];
       const b = room.players[j];
       if (a.respawnTimer > 0 || b.respawnTimer > 0) continue;
       const pair = resolvePlayerPairCollision(a, b, room.curse);
-      if (!pair.collided) continue;
+      if (!pair.collided || !pair.triggeredCurse) continue;
 
-      // Separate gently
-      const push = pair.overlap * 0.52;
-      a.x -= pair.nx * push;
-      a.z -= pair.nz * push;
-      b.x += pair.nx * push;
-      b.z += pair.nz * push;
+      a.stunTimer = STUN_DURATION;
+      b.stunTimer = STUN_DURATION;
+      // Dramatic bounce apart (curse only — regular crossings never push anyone)
+      a.x -= pair.nx * 0.55;
+      a.z -= pair.nz * 0.55;
+      b.x += pair.nx * 0.55;
+      b.z += pair.nz * 0.55;
+      room.curse.collisionsThisCurse += 1;
+      a.counters.curseCollisions += 1;
+      b.counters.curseCollisions += 1;
+      a.counters.stunsReceived += 1;
+      b.counters.stunsReceived += 1;
+      pushEvent(room, 'stun', (a.x + b.x) / 2, (a.z + b.z) / 2);
+      pushCallout(room, a.x, a.z, '¡Choque!', '#ff2e63');
+      pushCallout(room, b.x, b.z, '¡Choque!', '#ff2e63');
+      pushSuggestion(room, a, 'conflict', 14, 'Choque prohibido');
+      pushSuggestion(room, b, 'conflict', 14, 'Choque prohibido');
 
-      if (pair.triggeredCurse) {
-        a.stunTimer = STUN_DURATION;
-        b.stunTimer = STUN_DURATION;
-        // Dramatic bounce apart
-        a.x -= pair.nx * 0.55;
-        a.z -= pair.nz * 0.55;
-        b.x += pair.nx * 0.55;
-        b.z += pair.nz * 0.55;
-        room.curse.collisionsThisCurse += 1;
-        a.counters.curseCollisions += 1;
-        b.counters.curseCollisions += 1;
-        a.counters.stunsReceived += 1;
-        b.counters.stunsReceived += 1;
-        pushEvent(room, 'stun', (a.x + b.x) / 2, (a.z + b.z) / 2);
-        pushCallout(room, a.x, a.z, '¡Choque!', '#ff2e63');
-        pushCallout(room, b.x, b.z, '¡Choque!', '#ff2e63');
-        pushSuggestion(room, a, 'conflict', 14, 'Choque prohibido');
-        pushSuggestion(room, b, 'conflict', 14, 'Choque prohibido');
-      } else if (pair.bumperId) {
-        const bumper = pair.bumperId === a.id ? a : b;
-        bumper.counters.bumpsGiven += 1;
-        pushSuggestion(room, bumper, 'conflict', 7, 'Empujón');
-      }
-
-      // Re-clamp against solid counters so bumping next to a counter never causes wall jitter
+      // Re-clamp against solid counters so the curse bounce never leaves anyone inside a wall
       const colA = resolveStationCollisions(a.x, a.z, 0.42, room.stations, room.platforms, level.cols, level.rows, false);
       a.x = colA.x;
       a.z = colA.z;

@@ -20,6 +20,8 @@ export interface ChefRig {
   pingSprite: THREE.Sprite;
   eyes: THREE.Mesh[];
   lastItemKey: string;
+  /** Body materials that fade when the chef ghosts through another chef. */
+  ghostMats: Array<{ mat: THREE.Material; baseOpacity: number }>;
 }
 
 function makeTextSprite(text: string, bg: string, fg = '#fff8ee'): THREE.Sprite {
@@ -53,10 +55,12 @@ export function createChefRig(name: string, colorHex: string, hatColorHex: strin
   const body = new THREE.Group();
   root.add(body);
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45, metalness: 0.04 });
-  const hatMat = new THREE.MeshStandardMaterial({ color: hatColorHex, roughness: 0.85, metalness: 0.02 });
-  const apronMat = new THREE.MeshStandardMaterial({ color: '#fdfaf3', roughness: 0.78, metalness: 0.02 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: '#1b130e', roughness: 0.2, metalness: 0.1 });
+  // Ghost-capable materials are created transparent from the start so fading them to a
+  // translucent "ghost" state at runtime never triggers shader recompiles.
+  const skinMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45, metalness: 0.04, transparent: true, opacity: 1 });
+  const hatMat = new THREE.MeshStandardMaterial({ color: hatColorHex, roughness: 0.85, metalness: 0.02, transparent: true, opacity: 1 });
+  const apronMat = new THREE.MeshStandardMaterial({ color: '#fdfaf3', roughness: 0.78, metalness: 0.02, transparent: true, opacity: 1 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#1b130e', roughness: 0.2, metalness: 0.1, transparent: true, opacity: 1 });
   const cheekMat = new THREE.MeshStandardMaterial({ color: '#ff8a80', roughness: 0.6, transparent: true, opacity: 0.65 });
 
   // Soft radial contact shadow
@@ -124,7 +128,7 @@ export function createChefRig(name: string, colorHex: string, hatColorHex: strin
   body.add(eyeL, eyeR);
 
   // Eye glints
-  const glintMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const glintMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 1 });
   const glintGeo = new THREE.SphereGeometry(0.02, 6, 6);
   const glintL = new THREE.Mesh(glintGeo, glintMat);
   glintL.position.set(-0.125, 0.99, 0.39);
@@ -252,6 +256,14 @@ export function createChefRig(name: string, colorHex: string, hatColorHex: strin
     pingSprite,
     eyes: [eyeL, eyeR],
     lastItemKey: '',
+    ghostMats: [
+      { mat: skinMat, baseOpacity: 1 },
+      { mat: hatMat, baseOpacity: 1 },
+      { mat: apronMat, baseOpacity: 1 },
+      { mat: darkMat, baseOpacity: 1 },
+      { mat: cheekMat, baseOpacity: 0.65 },
+      { mat: glintMat, baseOpacity: 1 },
+    ],
   };
 }
 

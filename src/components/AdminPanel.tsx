@@ -26,9 +26,9 @@ interface AdminPanelProps {
 }
 
 const METRIC_META: Record<MetricKey, { label: string; color: string; bg: string }> = {
-  leadership: { label: 'Liderazgo', color: '#4ade80', bg: 'rgba(74,222,128,0.22)' },
-  stress: { label: 'Estrés', color: '#fbbf24', bg: 'rgba(251,191,36,0.22)' },
-  conflict: { label: 'Conflictos', color: '#ff4d6d', bg: 'rgba(255,77,109,0.22)' },
+  leadership: { label: 'Liderazgo', color: '#86efac', bg: 'rgba(134,239,172,0.24)' },
+  stress: { label: 'Estrés', color: '#fde68a', bg: 'rgba(253,230,138,0.24)' },
+  conflict: { label: 'Conflictos', color: '#fda4af', bg: 'rgba(253,164,175,0.26)' },
 };
 
 export function AdminPanel({
@@ -49,9 +49,9 @@ export function AdminPanel({
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Abrir panel de administrador"
-        className="fixed right-4 top-1/2 -translate-y-1/2 z-20 inline-flex items-center gap-1.5 px-3 py-3 rounded-xl bg-[#2a140a]/95 border-2 border-[#f7b924] text-[#ffe5b4] font-display font-bold text-xs shadow-xl hover:bg-[#3f1f10] cursor-pointer"
+        className="fixed right-4 top-1/2 -translate-y-1/2 z-20 inline-flex items-center gap-1.5 px-3 py-3 rounded-2xl glass-panel font-display font-bold text-xs hover:brightness-110 cursor-pointer"
       >
-        <ChevronLeft className="w-4 h-4 text-[#f7b924]" />
+        <ChevronLeft className="w-4 h-4 text-sky-200" />
         <span className="hidden sm:inline">Admin</span>
       </button>
     );
@@ -60,20 +60,22 @@ export function AdminPanel({
   return (
     <aside
       aria-label="Panel de evaluación del administrador"
-      className="fixed right-3 top-16 bottom-14 w-[318px] max-w-[92vw] z-20 flex flex-col rounded-2xl bg-[#241108]/95 border-2 border-[#f5b867]/45 shadow-[0_12px_36px_rgba(0,0,0,0.65)] overflow-hidden"
+      className="fixed right-3 top-16 bottom-14 w-[318px] max-w-[92vw] z-20 flex flex-col rounded-3xl glass-panel overflow-hidden"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#33180b] border-b border-[#f5b867]/25">
+      <div className="flex items-center justify-between px-3.5 py-2.5 bg-white/[0.06] border-b border-white/15">
         <div className="flex items-center gap-2">
-          <Eye className="w-4 h-4 text-[#f7b924]" />
-          <h2 className="font-display font-bold text-sm text-[#fff4e3]">Evaluación en Vivo</h2>
+          <span className="flex items-center justify-center w-6 h-6 rounded-lg glass-subpanel">
+            <Eye className="w-3.5 h-3.5 text-sky-200" />
+          </span>
+          <h2 className="font-display font-bold text-sm text-white">Evaluación en Vivo</h2>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onTriggerCurse}
             title="Activar toque prohibido"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#6b142a] hover:bg-[#8a1b36] border border-[#ff4d6d]/60 text-[11px] font-bold text-[#ffd6e0] cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg glass-btn glass-btn-danger text-[11px] font-bold cursor-pointer whitespace-nowrap"
           >
             <Zap className="w-3.5 h-3.5" />
             <span>Sin tocar</span>
@@ -82,7 +84,7 @@ export function AdminPanel({
             type="button"
             aria-label="Ocultar panel"
             onClick={() => setOpen(false)}
-            className="w-7 h-7 rounded-lg bg-[#1d0d06] text-[#ffdcb0] hover:bg-[#472312] flex items-center justify-center cursor-pointer"
+            className="w-7 h-7 rounded-lg glass-btn flex items-center justify-center cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -90,9 +92,9 @@ export function AdminPanel({
       </div>
 
       {/* Compact Bots & Curse Status Row (no duplicate level selector) */}
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-[#f5b867]/15 bg-[#1e0e07]">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#ffdcb0]">
-          <Users className="w-3.5 h-3.5 text-[#f7b924]" />
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-white/15 bg-white/[0.035]">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold text-white/90">
+          <Users className="w-3.5 h-3.5 text-sky-200" />
           <span>Bots</span>
           <div className="flex items-center gap-1 ml-1">
             {[0, 1, 2, 3].map((cnt) => (
@@ -101,10 +103,8 @@ export function AdminPanel({
                 type="button"
                 aria-label={`${cnt} bots`}
                 onClick={() => onSetBotCount(cnt)}
-                className={`w-6 h-5 rounded text-[11px] font-mono-num font-bold cursor-pointer ${
-                  snap.botCount === cnt
-                    ? 'bg-[#65c42e] text-[#142609]'
-                    : 'bg-[#361b0e] text-[#ffdcb0] hover:bg-[#4a2514]'
+                className={`w-6 h-5 rounded-md text-[11px] font-mono-num font-bold cursor-pointer transition-colors ${
+                  snap.botCount === cnt ? 'glass-pill-active' : 'glass-btn'
                 }`}
               >
                 {cnt}
@@ -112,17 +112,17 @@ export function AdminPanel({
             ))}
           </div>
         </div>
-        <span className="text-[10px] font-mono-num font-bold text-[#ffd89e]/70">
+        <span className="text-[10px] font-mono-num font-bold text-white/60">
           {snap.players.length} activos
         </span>
       </div>
 
       {/* Temporary Suggestions Feed (clean scrollable chips, no clipping) */}
       {snap.suggestions.length > 0 && (
-        <div className="px-2.5 py-2 border-b border-[#f5b867]/20 bg-[#2d140a] flex flex-col gap-1.5 shrink-0">
-          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#ffd89e] px-0.5">
+        <div className="px-2.5 py-2 border-b border-white/15 bg-white/[0.04] flex flex-col gap-1.5 shrink-0">
+          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-white/75 px-0.5">
             <span className="inline-flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-[#f7b924]" />
+              <Sparkles className="w-3 h-3 text-sky-200" />
               Sugerencias temporales
             </span>
             <span className="font-mono-num">{snap.suggestions.length}</span>
@@ -133,12 +133,12 @@ export function AdminPanel({
               return (
                 <div
                   key={sg.id}
-                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#1c0c06] border text-[11px] font-bold"
-                  style={{ borderColor: `${meta.color}66` }}
+                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl glass-subpanel text-[11px] font-bold"
+                  style={{ borderColor: `${meta.color}77` }}
                 >
                   <div className="min-w-0 truncate">
-                    <span className="text-[#fff6ea]">{sg.playerName}</span>
-                    <span className="mx-1 text-[#ffdcb0]/50">·</span>
+                    <span className="text-white">{sg.playerName}</span>
+                    <span className="mx-1 text-white/40">·</span>
                     <span style={{ color: meta.color }}>{sg.label}</span>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -146,7 +146,7 @@ export function AdminPanel({
                       type="button"
                       aria-label={`Aplicar sugerencia a ${sg.playerName}`}
                       onClick={() => onApplySuggestion(sg.id, true)}
-                      className="w-6 h-6 rounded bg-[#22c55e]/25 hover:bg-[#22c55e]/45 text-[#86efac] flex items-center justify-center cursor-pointer"
+                      className="w-6 h-6 rounded-lg bg-emerald-300/20 hover:bg-emerald-300/35 border border-emerald-200/35 text-emerald-100 flex items-center justify-center cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
                     </button>
@@ -154,7 +154,7 @@ export function AdminPanel({
                       type="button"
                       aria-label={`Ignorar sugerencia a ${sg.playerName}`}
                       onClick={() => onApplySuggestion(sg.id, false)}
-                      className="w-6 h-6 rounded bg-[#ef4444]/20 hover:bg-[#ef4444]/40 text-[#fca5a5] flex items-center justify-center cursor-pointer"
+                      className="w-6 h-6 rounded-lg bg-rose-300/15 hover:bg-rose-300/30 border border-rose-200/30 text-rose-100 flex items-center justify-center cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -169,7 +169,7 @@ export function AdminPanel({
       {/* Player Cards + Manual Evaluation Bars */}
       <div className="flex-1 overflow-y-auto thin-scroll p-2.5 flex flex-col gap-2.5">
         {snap.players.length === 0 && (
-          <div className="text-center py-8 text-xs text-[#ffdcb0]/70 font-bold">
+          <div className="text-center py-8 text-xs text-white/60 font-bold">
             Esperando jugadores...
           </div>
         )}
@@ -182,40 +182,36 @@ export function AdminPanel({
           return (
             <div
               key={p.id}
-              className={`rounded-xl p-2.5 border transition-colors ${
-                isCursed
-                  ? 'bg-[#3b111b] border-[#ff2e63]'
-                  : 'bg-[#32190d] border-[#f5b867]/25'
+              className={`rounded-2xl p-2.5 transition-colors ${
+                isCursed ? 'glass-card glass-card-cursed' : 'glass-card'
               }`}
             >
               {/* Player Header & Live Counters */}
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
-                    className="w-3.5 h-3.5 rounded-full border-2 border-[#1a0b05] shrink-0"
+                    className="w-3.5 h-3.5 rounded-full border-2 border-white/70 shadow-[0_0_8px_rgba(255,255,255,0.35)] shrink-0"
                     style={{ backgroundColor: p.color }}
                   />
-                  <span className="font-display font-bold text-sm text-[#fff6ea] truncate">
+                  <span className="font-display font-bold text-sm text-white truncate">
                     {p.name}
                   </span>
                   {p.speaking && !p.micMuted && (
-                    <Mic className="w-3.5 h-3.5 text-[#4ade80] shrink-0" aria-label="Hablando" />
+                    <Mic className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-label="Hablando" />
                   )}
                   {p.stunTimer > 0 && (
-                    <ShieldAlert className="w-3.5 h-3.5 text-[#ff4d6d] shrink-0" aria-label="Aturdido" />
+                    <ShieldAlert className="w-3.5 h-3.5 text-rose-300 shrink-0" aria-label="Aturdido" />
                   )}
                   {isCursed && (
-                    <Flame className="w-3.5 h-3.5 text-[#ff6188] shrink-0" aria-label="Sin tocar" />
+                    <Flame className="w-3.5 h-3.5 text-rose-200 shrink-0" aria-label="Sin tocar" />
                   )}
                 </div>
 
                 <button
                   type="button"
                   onClick={() => onSetFollow(isFollowing ? null : p.id)}
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer whitespace-nowrap ${
-                    isFollowing
-                      ? 'bg-[#f7b924] text-[#261206]'
-                      : 'bg-[#1f0f08] text-[#ffdcb0] hover:bg-[#422011]'
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer whitespace-nowrap transition-colors ${
+                    isFollowing ? 'glass-pill-active' : 'glass-btn'
                   }`}
                 >
                   {isFollowing ? 'General' : 'Seguir'}
@@ -224,27 +220,27 @@ export function AdminPanel({
 
               {/* Compact Objective Telemetry Row */}
               <div className="grid grid-cols-4 gap-1 mb-2.5 text-center">
-                <div className="rounded bg-[#1e0e07] py-1">
-                  <div className="text-[9px] text-[#ffd89e]/70 leading-none">Platos</div>
-                  <div className="font-mono-num text-xs font-bold text-[#4ade80]">
+                <div className="rounded-lg glass-subpanel py-1">
+                  <div className="text-[9px] text-white/55 leading-none">Platos</div>
+                  <div className="font-mono-num text-xs font-bold text-emerald-300">
                     {p.counters.dishesServed}
                   </div>
                 </div>
-                <div className="rounded bg-[#1e0e07] py-1">
-                  <div className="text-[9px] text-[#ffd89e]/70 leading-none">Pases</div>
-                  <div className="font-mono-num text-xs font-bold text-[#38bdf8]">
+                <div className="rounded-lg glass-subpanel py-1">
+                  <div className="text-[9px] text-white/55 leading-none">Pases</div>
+                  <div className="font-mono-num text-xs font-bold text-sky-300">
                     {p.counters.coopHandoffs}
                   </div>
                 </div>
-                <div className="rounded bg-[#1e0e07] py-1">
-                  <div className="text-[9px] text-[#ffd89e]/70 leading-none">Choques</div>
-                  <div className="font-mono-num text-xs font-bold text-[#ff4d6d]">
+                <div className="rounded-lg glass-subpanel py-1">
+                  <div className="text-[9px] text-white/55 leading-none">Choques</div>
+                  <div className="font-mono-num text-xs font-bold text-rose-300">
                     {p.counters.curseCollisions + p.counters.bumpsGiven}
                   </div>
                 </div>
-                <div className="rounded bg-[#1e0e07] py-1">
-                  <div className="text-[9px] text-[#ffd89e]/70 leading-none">Quieto</div>
-                  <div className="font-mono-num text-xs font-bold text-[#fbbf24]">
+                <div className="rounded-lg glass-subpanel py-1">
+                  <div className="text-[9px] text-white/55 leading-none">Quieto</div>
+                  <div className="font-mono-num text-xs font-bold text-amber-200">
                     {Math.round(p.counters.idleSeconds)}s
                   </div>
                 </div>
@@ -260,9 +256,9 @@ export function AdminPanel({
                     <div key={mk} className="flex flex-col gap-0.5">
                       <div className="flex items-center justify-between text-[11px] font-bold">
                         <span style={{ color: meta.color }}>{meta.label}</span>
-                        <span className="font-mono-num text-[#fff6ea]">
+                        <span className="font-mono-num text-white">
                           {val}
-                          <span className="text-[9px] text-[#ffdcb0]/55 ml-1">({tel})</span>
+                          <span className="text-[9px] text-white/50 ml-1">({tel})</span>
                         </span>
                       </div>
                       <input
@@ -275,6 +271,7 @@ export function AdminPanel({
                         className="eval-slider w-full"
                         style={{
                           background: `linear-gradient(to right, ${meta.color} ${val}%, ${meta.bg} ${val}%)`,
+                          boxShadow: 'inset 0 1px 2px rgba(8,10,26,0.45), inset 0 0 0 1px rgba(255,255,255,0.14)',
                         }}
                       />
                     </div>
@@ -287,11 +284,11 @@ export function AdminPanel({
       </div>
 
       {/* Footer primary action */}
-      <div className="p-2.5 bg-[#33180b] border-t border-[#f5b867]/25">
+      <div className="p-2.5 bg-white/[0.05] border-t border-white/15">
         <button
           type="button"
           onClick={onOpenAnalytics}
-          className="w-full py-2.5 rounded-xl bg-[#f7b924] hover:bg-[#ffc63d] text-[#281406] font-display font-bold text-sm border-2 border-[#1a0b05] shadow-[0_3px_0_#1a0b05] cursor-pointer"
+          className="w-full py-2.5 rounded-xl glass-cta font-display font-bold text-sm cursor-pointer"
         >
           Ver Tabla Analítica
         </button>

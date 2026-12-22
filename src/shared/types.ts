@@ -316,7 +316,7 @@ export const RECIPES: Record<DishId, RecipeDef> = {
     label: 'Sopa',
     ingredients: ['tomato_chopped'],
     points: 100,
-    timeLimit: 55,
+    timeLimit: 26,
     color: '#ef4444',
   },
   salad: {
@@ -324,7 +324,7 @@ export const RECIPES: Record<DishId, RecipeDef> = {
     label: 'Ensalada',
     ingredients: ['lettuce_chopped', 'tomato_chopped'],
     points: 130,
-    timeLimit: 60,
+    timeLimit: 28,
     color: '#22c55e',
   },
   pasta_dish: {
@@ -332,7 +332,7 @@ export const RECIPES: Record<DishId, RecipeDef> = {
     label: 'Pasta',
     ingredients: ['pasta_cooked', 'tomato_chopped'],
     points: 160,
-    timeLimit: 65,
+    timeLimit: 32,
     color: '#f59e0b',
   },
   burger: {
@@ -340,7 +340,7 @@ export const RECIPES: Record<DishId, RecipeDef> = {
     label: 'Burger',
     ingredients: ['bun', 'meat_cooked', 'lettuce_chopped'],
     points: 190,
-    timeLimit: 72,
+    timeLimit: 36,
     color: '#f97316',
   },
 };

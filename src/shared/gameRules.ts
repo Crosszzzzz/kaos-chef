@@ -22,6 +22,23 @@ export const STUN_DURATION = 2.1;
 export const RESPAWN_DURATION = 3.0;
 export const CURSE_DURATION = 11.0;
 
+// "Ghost pass-through": chefs never block each other. When two chefs' bodies overlap
+// they smoothly fade translucent, so players and bots cross through one another freely.
+export const GHOST_FADE_START = 1.15;
+export const GHOST_FADE_FULL = 0.5;
+export const GHOST_MIN_OPACITY = 0.3;
+
+/**
+ * Returns 0..1 ghost intensity for a given distance between two chefs.
+ * 0 = fully solid, 1 = fully translucent (bodies overlapping).
+ */
+export function computeGhostFactor(distance: number): number {
+  if (distance >= GHOST_FADE_START) return 0;
+  if (distance <= GHOST_FADE_FULL) return 1;
+  const t = (GHOST_FADE_START - distance) / (GHOST_FADE_START - GHOST_FADE_FULL);
+  return t * t * (3 - 2 * t);
+}
+
 export function createEmptyCounters(): BehavioralCounters {
   return {
     tasksCompleted: 0,
@@ -266,7 +283,8 @@ export function resolveStationCollisions(
 }
 
 /**
- * Checks if two players collide; returns separation vector and whether it triggered a No-Touch curse stun.
+ * Touch-range sensor between two chefs (ghost pass-through: overlap NEVER blocks movement).
+ * Returns the contact normal/overlap for visuals and whether the touch triggered the No-Touch curse stun.
  */
 export function resolvePlayerPairCollision(
   a: Pick<PlayerState, 'id' | 'x' | 'z' | 'dashTimer' | 'stunTimer'>,
