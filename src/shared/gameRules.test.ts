@@ -43,6 +43,21 @@ function makeStationsForLevel(levelIndex: number): StationState[] {
   return stations;
 }
 
+test('all 3 levels have valid dimensions and walkable spawn positions', () => {
+  assert.ok(LEVELS.length >= 3);
+  for (let i = 0; i < LEVELS.length; i++) {
+    const level = LEVELS[i];
+    assert.equal(level.grid.length, level.rows);
+    for (const row of level.grid) {
+      assert.equal(row.length, level.cols);
+    }
+    assert.ok(level.spawns.length >= 4);
+    for (const sp of level.spawns) {
+      assert.equal(level.grid[sp.gz][sp.gx], '.', `Level ${level.id} spawn (${sp.gx},${sp.gz}) must be floor`);
+    }
+  }
+});
+
 test('chopping and cooking state transitions match recipes', () => {
   assert.equal(chopIngredient('tomato'), 'tomato_chopped');
   assert.equal(chopIngredient('lettuce'), 'lettuce_chopped');
@@ -71,4 +86,33 @@ test('station collision prevents walking through kitchen counters', () => {
   const backZ = (0 - (level.rows - 1) / 2) * TILE_SIZE;
   const res = resolveStationCollisions(0, backZ + TILE_SIZE * 0.2, 0.42, stations, [], level.cols, level.rows);
   assert.ok(res.z > backZ + TILE_SIZE * 0.5, 'Player should be pushed out of the counter row');
+});
+
+test('Level 2 moving bridge docks cleanly with both islands and open gaps trigger fall/respawn', () => {
+  const level = LEVELS[1];
+  const stations = makeStationsForLevel(1);
+  const bDef = level.platforms[0];
+  const leftEdgeX = gridToWorld(4, 2, level.cols, level.rows).x + TILE_SIZE / 2;
+  const rightEdgeX = gridToWorld(9, 2, level.cols, level.rows).x - TILE_SIZE / 2;
+  const bridgeZ = bDef.baseZ;
+
+  // Docked left: supports walking straight from left island onto bridge
+  const leftPlat = [{ ...bDef, x: bDef.baseX - bDef.amplitude, z: bDef.baseZ, vx: 0, vz: 0 }];
+  assert.ok(getPlatformAt(leftEdgeX, bridgeZ, leftPlat, 0.24) !== null, 'Bridge must dock with left island');
+  assert.equal(isOverGap(leftEdgeX + 0.5, bridgeZ, stations, leftPlat, level.cols, level.rows), false);
+  // Right half of chasm is open lava while bridge is docked left
+  const openRight = resolveStationCollisions(rightEdgeX - 0.5, bridgeZ, 0.42, stations, leftPlat, level.cols, level.rows, true);
+  assert.equal(openRight.hitGap, true, 'Walking into open lava gap must report hitGap=true');
+
+  // Docked right: supports walking straight onto right island
+  const rightPlat = [{ ...bDef, x: bDef.baseX + bDef.amplitude, z: bDef.baseZ, vx: 0, vz: 0 }];
+  assert.ok(getPlatformAt(rightEdgeX, bridgeZ, rightPlat, 0.24) !== null, 'Bridge must dock with right island');
+  assert.equal(isOverGap(rightEdgeX - 0.5, bridgeZ, stations, rightPlat, level.cols, level.rows), false);
+
+  // Respawn timer is 3 seconds and keeps player on same island side
+  assert.equal(RESPAWN_DURATION, 3.0);
+  const respawnLeft = pickSafeRespawn(-1.5, bridgeZ, level.spawns, level.cols, level.rows, 0);
+  const respawnRight = pickSafeRespawn(1.5, bridgeZ, level.spawns, level.cols, level.rows, 0);
+  assert.ok(respawnLeft.x < 0, 'Falling on left side must respawn on left island');
+  assert.ok(respawnRight.x > 0, 'Falling on right side must respawn on right island');
 });

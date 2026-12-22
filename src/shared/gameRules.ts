@@ -19,6 +19,7 @@ export const DASH_SPEED = 12.6;
 export const DASH_DURATION = 0.16;
 export const DASH_COOLDOWN = 0.75;
 export const STUN_DURATION = 2.1;
+export const RESPAWN_DURATION = 3.0;
 export function createEmptyCounters(): BehavioralCounters {
   return {
     tasksCompleted: 0,
@@ -108,6 +109,33 @@ export function isOverGap(
     if (adj && adj.type === 'gap') return true;
   }
   return false;
+}
+
+/**
+ * Picks a safe walkable spawn point on the closest side to where the player fell.
+ */
+export function pickSafeRespawn(
+  fallX: number,
+  fallZ: number,
+  spawns: Array<{ gx: number; gz: number }>,
+  cols: number,
+  rows: number,
+  slotIdx = 0
+): { x: number; z: number } {
+  const candidates = spawns.map((sp) => gridToWorld(sp.gx, sp.gz, cols, rows));
+  if (candidates.length === 0) return { x: 0, z: 0 };
+  const sameSide = candidates.filter((c) => (fallX <= 0 ? c.x <= 0.1 : c.x >= -0.1));
+  const pool = sameSide.length > 0 ? sameSide : candidates;
+  let best = pool[slotIdx % pool.length];
+  let bestDist = Infinity;
+  for (const c of pool) {
+    const d = dist2D(fallX, fallZ, c.x, c.z);
+    if (d < bestDist) {
+      bestDist = d;
+      best = c;
+    }
+  }
+  return best;
 }
 
 /**
