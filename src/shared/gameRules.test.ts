@@ -141,6 +141,42 @@ test('telemetry scores reflect objective gameplay counters', () => {
   assert.ok(conflictScores.stress >= 70);
 });
 
+test('analytics rows blend admin, peers and telemetry accurately', () => {
+  const activeLeader = createEmptyCounters();
+  activeLeader.dishesServed = 4;
+  activeLeader.coopHandoffs = 3;
+  activeLeader.firesSaved = 1;
+  activeLeader.tasksCompleted = 6;
+  const leaderScores = computeTelemetryScores(activeLeader);
+
+  assert.equal(classifyPlayerProfile({ leadership: 85, stress: 30, conflict: 20 }), 'Líder Sereno');
+  assert.equal(classifyPlayerProfile({ leadership: 50, stress: 55, conflict: 80 }), 'Alta Fricción');
+
+  const p1: PlayerState = {
+    id: 'p1',
+    name: 'Lima',
+    color: '#65c42e',
+    hatColor: '#fff',
+    isBot: false,
+    connected: true,
+    role: 'player',
+    x: 0, z: 0, vx: 0, vz: 0, angle: 0,
+    heldItem: null,
+    dashTimer: 0, dashCooldown: 0, stunTimer: 0, respawnTimer: 0, lastInputSeq: 0, pingTimer: 0, pingLabel: '',
+    choppingStationId: null, washingStationId: null,
+    idleTimer: 0, lastActionAt: 0, speaking: false, micMuted: false, stepDist: 0, actionFlash: 0,
+    counters: activeLeader,
+    telemetryScores: leaderScores,
+    adminScores: { leadership: 80, stress: 20, conflict: 10 },
+    peerRatings: { p2: { leadership: 90, stress: 30, conflict: 20 } },
+  };
+  const rows = buildAnalyticsRows([p1], { p1: 3 });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].peerAverage.leadership, 90);
+  assert.equal(rows[0].suggestionCount, 3);
+  assert.ok(rows[0].compositeScores.leadership >= 80);
+});
+
 test('Level 2 moving bridge docks cleanly with both islands and open gaps trigger fall/respawn', () => {
   const level = LEVELS[1];
   const stations = makeStationsForLevel(1);

@@ -459,3 +459,65 @@ export function computeTelemetryScores(c: BehavioralCounters): MetricScores {
     conflict: Math.round(clamp(conflictRaw, 5, 100)),
   };
 }
+
+/**
+ * Picks a distinct human-readable profile tag based on final composite metrics.
+ */
+export function classifyPlayerProfile(scores: MetricScores): string {
+  if (scores.leadership >= 72 && scores.conflict <= 40) return 'Líder Sereno';
+  if (scores.leadership >= 70 && scores.stress >= 65) return 'Capitán Intenso';
+  if (scores.conflict >= 68) return 'Alta Fricción';
+  if (scores.stress >= 68) return 'Bajo Presión';
+  if (scores.leadership <= 38) return 'En Espera';
+  return 'Equipo Equilibrado';
+}
+
+/**
+ * Aggregates Admin manual bar, Peer average ratings, and Telemetry into final analytics rows.
+ */
+export function buildAnalyticsRows(
+  players: PlayerState[],
+  suggestionCountByPlayer: Record<string, number>
+): PlayerAnalyticsRow[] {
+  return players.map((p) => {
+    const ratings = Object.values(p.peerRatings);
+    let peerAverage: MetricScores = { leadership: 50, stress: 50, conflict: 50 };
+    if (ratings.length > 0) {
+      peerAverage = {
+        leadership: Math.round(ratings.reduce((s, r) => s + r.leadership, 0) / ratings.length),
+        stress: Math.round(ratings.reduce((s, r) => s + r.stress, 0) / ratings.length),
+        conflict: Math.round(ratings.reduce((s, r) => s + r.conflict, 0) / ratings.length),
+      };
+    } else {
+      // Fallback display when no peer ratings submitted yet mirrors telemetry gently
+      peerAverage = { ...p.telemetryScores };
+    }
+
+    // Admin has primary weight (50%), Peers (25%), Game Telemetry (25%)
+    const compositeScores: MetricScores = {
+      leadership: Math.round(
+        p.adminScores.leadership * 0.5 + peerAverage.leadership * 0.25 + p.telemetryScores.leadership * 0.25
+      ),
+      stress: Math.round(
+        p.adminScores.stress * 0.5 + peerAverage.stress * 0.25 + p.telemetryScores.stress * 0.25
+      ),
+      conflict: Math.round(
+        p.adminScores.conflict * 0.5 + peerAverage.conflict * 0.25 + p.telemetryScores.conflict * 0.25
+      ),
+    };
+
+    return {
+      playerId: p.id,
+      name: p.name,
+      color: p.color,
+      isBot: p.isBot,
+      adminScores: { ...p.adminScores },
+      peerAverage,
+      telemetryScores: { ...p.telemetryScores },
+      compositeScores,
+      counters: { ...p.counters },
+      suggestionCount: suggestionCountByPlayer[p.id] || 0,
+      profileTag: classifyPlayerProfile(compositeScores),
+    };
+  });
+}
