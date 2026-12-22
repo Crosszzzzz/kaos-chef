@@ -1,0 +1,16 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Generated production server bundle (npm run build)
+server.js
+
+# Local-only artifacts
+kaos-chef.zip
+.aistudio/
+.atl/

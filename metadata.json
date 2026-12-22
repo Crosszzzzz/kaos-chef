@@ -1,0 +1,6 @@
+{
+  "name": "Kaos Chef",
+  "description": "Juego cooperativo 3D estilo Overcooked con 3 niveles, chat de voz, vista de administrador espectador y evaluación de liderazgo, estrés y conflictos.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
