@@ -43,6 +43,27 @@ function makeStationsForLevel(levelIndex: number): StationState[] {
   return stations;
 }
 
+test('chopping and cooking state transitions match recipes', () => {
+  assert.equal(chopIngredient('tomato'), 'tomato_chopped');
+  assert.equal(chopIngredient('lettuce'), 'lettuce_chopped');
+  assert.equal(chopIngredient('meat'), 'meat_chopped');
+  assert.equal(chopIngredient('bun'), null);
+
+  assert.equal(cookIngredient('tomato_chopped'), 'soup');
+  assert.equal(cookIngredient('pasta'), 'pasta_cooked');
+  assert.equal(cookIngredient('meat_chopped'), 'meat_cooked');
+
+  assert.equal(matchDishFromContents(['tomato_chopped']), 'soup');
+  assert.equal(matchDishFromContents(['lettuce_chopped', 'tomato_chopped']), 'salad');
+  assert.equal(matchDishFromContents(['pasta_cooked', 'tomato_chopped']), 'pasta_dish');
+  assert.equal(matchDishFromContents(['bun', 'meat_cooked', 'lettuce_chopped']), 'burger');
+  assert.equal(matchDishFromContents(['burnt']), null);
+
+  assert.equal(canAddIngredientToPlate(['lettuce_chopped'], 'tomato_chopped'), true);
+  assert.equal(canAddIngredientToPlate(['lettuce_chopped'], 'lettuce_chopped'), false);
+  assert.equal(canAddIngredientToPlate(['bun'], 'pasta_cooked'), false);
+});
+
 test('station collision prevents walking through kitchen counters', () => {
   const stations = makeStationsForLevel(0);
   const level = LEVELS[0];

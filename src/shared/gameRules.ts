@@ -221,6 +221,103 @@ export function resolveStationCollisions(
 }
 
 /**
+ * Returns the nearest interactable solid station in front of a player.
+ */
+export function findNearestInteractStation(
+  player: Pick<PlayerState, 'x' | 'z' | 'angle'>,
+  stations: StationState[],
+  cols: number,
+  rows: number
+): StationState | null {
+  const lookX = player.x + Math.sin(player.angle) * 0.85;
+  const lookZ = player.z + Math.cos(player.angle) * 0.85;
+
+  let best: StationState | null = null;
+  let bestScore = Infinity;
+
+  for (const s of stations) {
+    if (!isSolidStation(s.type)) continue;
+    const sx = (s.gx - (cols - 1) / 2) * TILE_SIZE;
+    const sz = (s.gz - (rows - 1) / 2) * TILE_SIZE;
+    const dPlayer = dist2D(player.x, player.z, sx, sz);
+    if (dPlayer > TILE_SIZE * 1.42) continue;
+    const dLook = dist2D(lookX, lookZ, sx, sz);
+    const score = dLook * 0.72 + dPlayer * 0.45;
+    if (score < bestScore) {
+      bestScore = score;
+      best = s;
+    }
+  }
+  return best;
+}
+
+/**
+ * Maps raw ingredient to chopped result if applicable.
+ */
+export function chopIngredient(ing: IngredientId): IngredientId | null {
+  switch (ing) {
+    case 'tomato': return 'tomato_chopped';
+    case 'lettuce': return 'lettuce_chopped';
+    case 'meat': return 'meat_chopped';
+    default: return null;
+  }
+}
+
+/**
+ * Maps ingredient to cooked result if applicable (when placed in a pot/pan on stove).
+ */
+export function cookIngredient(ing: IngredientId): IngredientId | null {
+  switch (ing) {
+    case 'tomato_chopped': return 'soup';
+    case 'pasta': return 'pasta_cooked';
+    case 'meat_chopped': return 'meat_cooked';
+    case 'meat': return 'meat_cooked';
+    default: return null;
+  }
+}
+
+/**
+ * Determines if a list of ingredients on a plate matches a complete recipe dish.
+ */
+export function matchDishFromContents(contents: IngredientId[]): DishId | null {
+  if (!contents.length || contents.includes('burnt')) return null;
+
+  const sorted = [...contents].sort().join('|');
+  for (const recipe of Object.values(RECIPES)) {
+    const req = [...recipe.ingredients].sort().join('|');
+    if (sorted === req) return recipe.id;
+  }
+
+  // Soup special case: cooked soup pot poured onto plate
+  if (contents.length === 1 && contents[0] === 'soup') {
+    return 'soup';
+  }
+  return null;
+}
+
+/**
+ * Checks whether an ingredient can be added to a plate's contents toward any recipe.
+ */
+export function canAddIngredientToPlate(
+  existing: IngredientId[],
+  incoming: IngredientId
+): boolean {
+  if (existing.includes('burnt') || incoming === 'burnt') return false;
+  if (existing.includes(incoming)) return false;
+
+  const candidate = [...existing, incoming];
+  // Allow soup directly
+  if (candidate.length === 1 && candidate[0] === 'soup') return true;
+
+  for (const recipe of Object.values(RECIPES)) {
+    if (candidate.every((c) => recipe.ingredients.includes(c))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Checks if a player's current grid cell is directly on a valid walkable surface.
  */
 export function isPositionWalkable(
