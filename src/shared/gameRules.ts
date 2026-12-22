@@ -416,3 +416,46 @@ export function isPositionWalkable(
   const st = stations.find((s) => s.gx === gx && s.gz === gz);
   return !!st && st.type === 'floor';
 }
+
+/**
+ * Computes objective behavioral telemetry scores (0..100) from gameplay counters.
+ * These are purely advisory/comparative alongside the Admin's manual bars and Peer averages.
+ */
+export function computeTelemetryScores(c: BehavioralCounters): MetricScores {
+  const leadershipRaw =
+    50 +
+    c.dishesServed * 9 +
+    c.tasksCompleted * 3 +
+    c.coopHandoffs * 7 +
+    c.firesSaved * 10 +
+    c.platesWashed * 5 +
+    c.pingsSent * 2 -
+    c.idleSeconds * 1.4 -
+    c.burntCount * 5;
+
+  const stressRaw =
+    22 +
+    c.burntCount * 12 +
+    c.missedOrdersWitnessed * 8 +
+    c.stunsReceived * 11 +
+    c.hazardHits * 10 +
+    c.dashCount * 0.65 +
+    c.droppedCount * 4 -
+    c.dishesServed * 2.5;
+
+  const conflictRaw =
+    15 +
+    c.curseCollisions * 18 +
+    c.bumpsGiven * 9 +
+    c.burntCount * 7 +
+    c.droppedCount * 5 +
+    c.idleSeconds * 0.7 -
+    c.coopHandoffs * 3 -
+    c.firesSaved * 3;
+
+  return {
+    leadership: Math.round(clamp(leadershipRaw, 5, 100)),
+    stress: Math.round(clamp(stressRaw, 5, 100)),
+    conflict: Math.round(clamp(conflictRaw, 5, 100)),
+  };
+}

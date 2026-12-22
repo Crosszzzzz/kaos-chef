@@ -120,6 +120,27 @@ test('station collision prevents walking through kitchen counters', () => {
   assert.ok(res.z > backZ + TILE_SIZE * 0.5, 'Player should be pushed out of the counter row');
 });
 
+test('telemetry scores reflect objective gameplay counters', () => {
+  const activeLeader = createEmptyCounters();
+  activeLeader.dishesServed = 4;
+  activeLeader.coopHandoffs = 3;
+  activeLeader.firesSaved = 1;
+  activeLeader.tasksCompleted = 6;
+  const leaderScores = computeTelemetryScores(activeLeader);
+  assert.ok(leaderScores.leadership >= 80);
+  assert.ok(leaderScores.conflict <= 20);
+
+  const idleHighConflict = createEmptyCounters();
+  idleHighConflict.idleSeconds = 22;
+  idleHighConflict.curseCollisions = 3;
+  idleHighConflict.burntCount = 2;
+  idleHighConflict.stunsReceived = 3;
+  const conflictScores = computeTelemetryScores(idleHighConflict);
+  assert.ok(conflictScores.leadership < 30);
+  assert.ok(conflictScores.conflict >= 80);
+  assert.ok(conflictScores.stress >= 70);
+});
+
 test('Level 2 moving bridge docks cleanly with both islands and open gaps trigger fall/respawn', () => {
   const level = LEVELS[1];
   const stations = makeStationsForLevel(1);
