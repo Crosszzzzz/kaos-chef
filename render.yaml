@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: kaos-chef
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
