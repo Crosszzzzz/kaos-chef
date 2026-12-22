@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Send } from 'lucide-react';
+import { LogOut, Send } from 'lucide-react';
 import { MetricKey, MetricScores, RoomSnapshot } from '../shared/types';
 
 interface PeerEvalModalProps {
@@ -8,6 +8,7 @@ interface PeerEvalModalProps {
   isAdmin: boolean;
   onSubmit: (ratings: Record<string, MetricScores>) => void;
   onSkip: () => void;
+  onLeave: () => void;
 }
 
 const LABELS: Record<MetricKey, { name: string; color: string }> = {
@@ -16,7 +17,7 @@ const LABELS: Record<MetricKey, { name: string; color: string }> = {
   conflict: { name: 'Conflictos', color: '#ff4d6d' },
 };
 
-export function PeerEvalModal({ snap, localPlayerId, isAdmin, onSubmit, onSkip }: PeerEvalModalProps) {
+export function PeerEvalModal({ snap, localPlayerId, isAdmin, onSubmit, onSkip, onLeave }: PeerEvalModalProps) {
   const teammates = snap.players.filter((p) => p.id !== localPlayerId);
   const [ratings, setRatings] = useState<Record<string, MetricScores>>(() => {
     const init: Record<string, MetricScores> = {};
@@ -98,7 +99,15 @@ export function PeerEvalModal({ snap, localPlayerId, isAdmin, onSubmit, onSkip }
           })}
         </div>
 
-        <div className="px-6 py-4 bg-[#3a1c0e] border-t border-[#f5b867]/30 flex justify-end gap-3">
+        <div className="px-6 py-4 bg-[#3a1c0e] border-t border-[#f5b867]/30 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onLeave}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1f0e07] hover:bg-[#492514] text-[#ffdcb0] font-display font-bold text-sm cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            Salir al inicio
+          </button>
           <button
             type="button"
             onClick={() => onSubmit(ratings)}

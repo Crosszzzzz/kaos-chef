@@ -11,11 +11,12 @@ Juego cooperativo 3D estilo Overcooked para **hasta 4 chefs reales**: cocina, pi
 
 ## Cómo jugar con amigos
 
-1. Un jugador entra como **Espectar (Admin)** desde la pantalla de inicio: es el anfitrión que elige el nivel y toca **Iniciar partida**.
+1. Un jugador toca **Crear partida** en la pantalla de inicio: es el anfitrión (espectador, no juega como chef), elige el nivel y toca **Iniciar partida**.
 2. El resto toca **Jugar** (o abre `?room=CODIGO` para entrar directo a una sala) y espera en la sala de espera.
-3. Compartí el **código de sala** (botón de sala en la pantalla de inicio) o el link con `?room=CODIGO`. Hasta 4 chefs reales por sala, sin bots.
+3. Compartí el **código de sala** (botón de nombre/sala en la pantalla de inicio) o el link con `?room=CODIGO`. Hasta 4 chefs reales por sala, sin bots.
 4. Tocá el botón **Voz** (o `M`) para activar tu micrófono. En la sala de espera y en el HUD vas a ver `Hablando (N)` y los chefs muestran un indicador cuando hablan.
 5. El admin puede **Terminar nivel** en cualquier momento; luego se abre la evaluación del equipo y la tabla analítica para lanzar el siguiente nivel.
+6. Cualquier jugador puede tocar **Salir** en el HUD, la sala de espera o las pantallas de evaluación para volver a la pantalla principal.
 
 ## Controles
 

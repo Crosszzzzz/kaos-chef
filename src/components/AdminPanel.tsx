@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Eye,
   Flame,
+  LogOut,
   Mic,
   MicOff,
   Play,
@@ -34,6 +35,7 @@ interface AdminPanelProps {
   onStartGame: (levelIndex: number) => void;
   onEndLevel: () => void;
   onOpenAnalytics: () => void;
+  onLeave: () => void;
 }
 
 const METRIC_META: Record<MetricKey, { label: string; color: string; bg: string }> = {
@@ -58,6 +60,7 @@ export function AdminPanel({
   onStartGame,
   onEndLevel,
   onOpenAnalytics,
+  onLeave,
 }: AdminPanelProps) {
   const [open, setOpen] = useState(true);
   const [lobbyLevel, setLobbyLevel] = useState(snap.levelIndex);
@@ -219,6 +222,14 @@ export function AdminPanel({
                       ? `Hablando (${peerCount})`
                       : `Voz activa (${peerCount})`}
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={onLeave}
+              className="w-full py-1.5 rounded-xl text-[11px] font-bold text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Salir al inicio
             </button>
           </div>
         </>

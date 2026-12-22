@@ -220,9 +220,12 @@ export default function App() {
     pendingJoinRef.current = null;
     keysRef.current.clear();
     sendMessage({ type: 'leave' });
+    voice.resetVoice();
+    setPlayerId(null);
     setJoined(false);
     setFollowPlayerId(null);
-  }, [sendMessage]);
+    setShowHelp(false);
+  }, [sendMessage, voice.resetVoice]);
 
   // Instant movement input dispatch on keydown/keyup + fast 35ms sync heartbeat
   useEffect(() => {
@@ -426,6 +429,7 @@ export default function App() {
             onOpenEval={() => sendMessage({ type: 'open_peer_eval' })}
             onOpenHelp={() => setShowHelp(true)}
             onChangeLevel={(idx) => sendMessage({ type: 'change_level', levelIndex: idx })}
+            onLeave={handleLeave}
           />
 
           {showHelp && <HowToPlayModal onClose={() => setShowHelp(false)} />}
@@ -478,6 +482,7 @@ export default function App() {
               isAdmin={isAdmin}
               onSubmit={handleSubmitPeerEval}
               onSkip={() => sendMessage({ type: 'open_analytics' })}
+              onLeave={handleLeave}
             />
           )}
 
@@ -489,6 +494,7 @@ export default function App() {
               onNextLevel={(lvl) => sendMessage({ type: 'change_level', levelIndex: lvl })}
               onResetAll={() => sendMessage({ type: 'reset_room' })}
               onResume={() => sendMessage({ type: 'start_game' })}
+              onLeave={handleLeave}
             />
           )}
         </>
@@ -512,6 +518,7 @@ export default function App() {
           onStartGame={(levelIndex) => sendMessage({ type: 'start_game', levelIndex })}
           onEndLevel={() => sendMessage({ type: 'end_level' })}
           onOpenAnalytics={() => sendMessage({ type: 'open_analytics' })}
+          onLeave={handleLeave}
         />
       )}
     </main>

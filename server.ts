@@ -1099,7 +1099,10 @@ function handleClientMessage(client: ConnectedClient, raw: string) {
       room.players.unshift(p);
       client.playerId = pid;
     } else {
+      // Admins are pure spectators: never keep a chef entity for them in the room.
       client.playerId = null;
+      const staleIdx = room.players.findIndex((p) => p.id === `p_${client.id}`);
+      if (staleIdx !== -1) room.players.splice(staleIdx, 1);
     }
 
     room.clients.set(client.id, client);

@@ -1,4 +1,4 @@
-import { Download, Play, RotateCcw } from 'lucide-react';
+import { Download, LogOut, Play, RotateCcw } from 'lucide-react';
 import { buildAnalyticsRows } from '../shared/gameRules';
 import { MetricScores, RoomSnapshot } from '../shared/types';
 import { LEVELS } from '../shared/levels';
@@ -9,6 +9,7 @@ interface AnalyticsModalProps {
   onNextLevel: (levelIdx: number) => void;
   onResetAll: () => void;
   onResume: () => void;
+  onLeave: () => void;
 }
 
 function MiniRadar({ scores, color }: { scores: MetricScores; color: string }) {
@@ -37,7 +38,7 @@ function MiniRadar({ scores, color }: { scores: MetricScores; color: string }) {
   );
 }
 
-export function AnalyticsModal({ snap, isAdmin, onNextLevel, onResetAll, onResume }: AnalyticsModalProps) {
+export function AnalyticsModal({ snap, isAdmin, onNextLevel, onResetAll, onResume, onLeave }: AnalyticsModalProps) {
   const countsByPlayer: Record<string, number> = {};
   for (const s of snap.suggestions) {
     countsByPlayer[s.playerId] = (countsByPlayer[s.playerId] || 0) + 1;
@@ -233,8 +234,8 @@ export function AnalyticsModal({ snap, isAdmin, onNextLevel, onResetAll, onResum
 
         {/* Footer actions (admin controls the next level) */}
         <div className="px-6 py-4 bg-[#381b0d] border-t border-[#f5b867]/30 flex flex-wrap items-center justify-between gap-3">
-          {isAdmin ? (
-            <>
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
               <button
                 type="button"
                 onClick={onResetAll}
@@ -243,17 +244,28 @@ export function AnalyticsModal({ snap, isAdmin, onNextLevel, onResetAll, onResum
                 <RotateCcw className="w-4 h-4" />
                 Reiniciar Todo
               </button>
+            )}
 
-              <button
-                type="button"
-                data-start="true"
-                onClick={() => onNextLevel(nextLevel)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#65c42e] hover:bg-[#72d637] text-[#17280a] font-display font-bold text-base border-2 border-[#1a0b05] shadow-[0_4px_0_#1a0b05] cursor-pointer"
-              >
-                <Play className="w-5 h-5 fill-current" />
-                {snap.levelIndex + 1 < LEVELS.length ? `Siguiente: Nivel ${nextLevel + 1}` : 'Volver a Jugar'}
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={onLeave}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1f0e07] hover:bg-[#492514] text-[#ffdcb0] font-display font-bold text-sm cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              Salir al inicio
+            </button>
+          </div>
+
+          {isAdmin ? (
+            <button
+              type="button"
+              data-start="true"
+              onClick={() => onNextLevel(nextLevel)}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#65c42e] hover:bg-[#72d637] text-[#17280a] font-display font-bold text-base border-2 border-[#1a0b05] shadow-[0_4px_0_#1a0b05] cursor-pointer"
+            >
+              <Play className="w-5 h-5 fill-current" />
+              {snap.levelIndex + 1 < LEVELS.length ? `Siguiente: Nivel ${nextLevel + 1}` : 'Volver a Jugar'}
+            </button>
           ) : (
             <span className="text-xs font-bold text-[#ffdcb0]/80">
               Esperando que el admin inicie el siguiente nivel…

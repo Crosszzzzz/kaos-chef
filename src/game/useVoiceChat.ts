@@ -383,6 +383,28 @@ export function useVoiceChat(
     return () => clearInterval(id);
   }, [micEnabled]);
 
+  const resetVoice = useCallback(() => {
+    micEnabledRef.current = false;
+    micMutedRef.current = true;
+    speakingRef.current = false;
+    setMicEnabled(false);
+    setMicMuted(true);
+    setSpeaking(false);
+    setVoiceError(null);
+    setPeers([]);
+    peersListRef.current = [];
+    if (localStreamRef.current) {
+      for (const t of localStreamRef.current.getTracks()) t.stop();
+      localStreamRef.current = null;
+    }
+    for (const id of Array.from(peersMapRef.current.keys())) closePeer(id);
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    analyserRef.current = null;
+  }, [closePeer]);
+
   useEffect(() => {
     return () => {
       micEnabledRef.current = false;
@@ -405,6 +427,7 @@ export function useVoiceChat(
     voiceError,
     peerCount: Math.max(0, peers.length - 1),
     toggleMic,
+    resetVoice,
     handlePeersUpdate,
     handleRtcSignal,
   };

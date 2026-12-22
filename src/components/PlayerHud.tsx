@@ -2,6 +2,7 @@ import {
   BarChart3,
   Clock,
   HelpCircle,
+  LogOut,
   Megaphone,
   Mic,
   MicOff,
@@ -38,6 +39,7 @@ interface PlayerHudProps {
   onOpenEval: () => void;
   onOpenHelp: () => void;
   onChangeLevel: (idx: number) => void;
+  onLeave: () => void;
 }
 
 function formatClock(sec: number): string {
@@ -64,6 +66,7 @@ export function PlayerHud({
   onOpenEval,
   onOpenHelp,
   onChangeLevel,
+  onLeave,
 }: PlayerHudProps) {
   const curseActive = snap.curse.active;
   const cursedA = snap.players.find((p) => p.id === snap.curse.playerAId);
@@ -294,6 +297,20 @@ export function PlayerHud({
               <span>Evaluar</span>
             </button>
           )}
+
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onLeave();
+            }}
+            aria-label="Salir de la partida"
+            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#2a140a]/92 border-2 border-[#f5b867]/35 text-[#ffe3bf] hover:bg-[#3f1f10] text-xs font-display font-bold cursor-pointer whitespace-nowrap"
+          >
+            <LogOut className="w-4 h-4 text-[#f7b924]" />
+            <span>Salir</span>
+          </button>
         </div>
 
         {/* Tiny level indicator on bottom right (only when not admin drawer open) */}

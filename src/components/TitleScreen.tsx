@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye, Play, Users } from 'lucide-react';
+import { Play, Plus, Users } from 'lucide-react';
 import { Role } from '../shared/types';
 
 interface TitleScreenProps {
@@ -37,9 +37,10 @@ export function TitleScreen({ defaultName, defaultRoom, onEnter }: TitleScreenPr
           type="button"
           onClick={() => setShowRoomOpts((v) => !v)}
           aria-label="Configurar sala"
-          className="pointer-events-auto inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#2a140a]/90 border border-[#f5b867]/35 text-[#ffdfb3] hover:bg-[#3d1e10] transition-colors cursor-pointer"
+          className="pointer-events-auto inline-flex items-center gap-2 h-10 max-w-[220px] px-3 rounded-xl bg-[#2a140a]/90 border border-[#f5b867]/35 text-[#ffdfb3] hover:bg-[#3d1e10] transition-colors cursor-pointer"
         >
-          <Users className="w-4 h-4 text-[#f7b924]" />
+          <Users className="w-4 h-4 text-[#f7b924] shrink-0" />
+          <span className="text-sm font-display font-bold truncate">{name.trim() || 'Chef'}</span>
         </button>
       </div>
 
@@ -132,17 +133,13 @@ export function TitleScreen({ defaultName, defaultRoom, onEnter }: TitleScreenPr
 
           <button
             type="button"
-            onClick={() => onEnter('admin', 'Admin', roomCode || 'KAOS1')}
+            onClick={() => onEnter('admin', name.trim() || 'Admin', roomCode || 'KAOS1')}
             className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-[#f7b924] hover:bg-[#ffc63d] active:translate-y-0.5 text-[#2b1506] font-display font-bold text-lg border-[3px] border-[#1f1008] shadow-[0_5px_0_#1f1008] transition-transform cursor-pointer whitespace-nowrap"
           >
-            <Eye className="w-5 h-5" />
-            Espectar (Admin)
+            <Plus className="w-5 h-5" />
+            Crear partida
           </button>
         </div>
-
-        <p className="text-[#ffe3bf]/80 text-xs font-bold max-w-xs leading-snug">
-          El admin inicia y termina cada nivel · rondas de 60 segundos · 4 chefs por sala
-        </p>
       </div>
 
       {/* Flat borderless single-line key hint */}
