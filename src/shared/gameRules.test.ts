@@ -79,6 +79,38 @@ test('chopping and cooking state transitions match recipes', () => {
   assert.equal(canAddIngredientToPlate(['bun'], 'pasta_cooked'), false);
 });
 
+test('No-Touch Conflict curse triggers stun only when cursed pair collides', () => {
+  const curse: ConflictCurseState = {
+    active: true,
+    playerAId: 'p1',
+    playerBId: 'p2',
+    timeLeft: 8,
+    totalDuration: 11,
+    cooldown: 0,
+    collisionsThisCurse: 0,
+  };
+
+  assert.equal(arePlayersCursed(curse, 'p1', 'p2'), true);
+  assert.equal(arePlayersCursed(curse, 'p2', 'p1'), true);
+  assert.equal(arePlayersCursed(curse, 'p1', 'p3'), false);
+
+  const hitCursed = resolvePlayerPairCollision(
+    { id: 'p1', x: 0, z: 0, dashTimer: 0, stunTimer: 0 },
+    { id: 'p2', x: 0.4, z: 0, dashTimer: 0, stunTimer: 0 },
+    curse
+  );
+  assert.equal(hitCursed.collided, true);
+  assert.equal(hitCursed.triggeredCurse, true);
+
+  const hitSafe = resolvePlayerPairCollision(
+    { id: 'p1', x: 0, z: 0, dashTimer: 0, stunTimer: 0 },
+    { id: 'p3', x: 0.4, z: 0, dashTimer: 0, stunTimer: 0 },
+    curse
+  );
+  assert.equal(hitSafe.collided, true);
+  assert.equal(hitSafe.triggeredCurse, false);
+});
+
 test('station collision prevents walking through kitchen counters', () => {
   const stations = makeStationsForLevel(0);
   const level = LEVELS[0];

@@ -20,6 +20,8 @@ export const DASH_DURATION = 0.16;
 export const DASH_COOLDOWN = 0.75;
 export const STUN_DURATION = 2.1;
 export const RESPAWN_DURATION = 3.0;
+export const CURSE_DURATION = 11.0;
+
 export function createEmptyCounters(): BehavioralCounters {
   return {
     tasksCompleted: 0,
@@ -48,6 +50,21 @@ export function clamp(val: number, min: number, max: number): number {
 
 export function dist2D(ax: number, az: number, bx: number, bz: number): number {
   return Math.hypot(ax - bx, az - bz);
+}
+
+/**
+ * Checks if two players are currently bound by the No-Touch Conflict curse.
+ */
+export function arePlayersCursed(
+  curse: ConflictCurseState,
+  idA: string,
+  idB: string
+): boolean {
+  if (!curse.active) return false;
+  return (
+    (curse.playerAId === idA && curse.playerBId === idB) ||
+    (curse.playerAId === idB && curse.playerBId === idA)
+  );
 }
 
 /**
@@ -246,6 +263,44 @@ export function resolveStationCollisions(
   }
 
   return { x: rx, z: rz, hitGap };
+}
+
+/**
+ * Checks if two players collide; returns separation vector and whether it triggered a No-Touch curse stun.
+ */
+export function resolvePlayerPairCollision(
+  a: Pick<PlayerState, 'id' | 'x' | 'z' | 'dashTimer' | 'stunTimer'>,
+  b: Pick<PlayerState, 'id' | 'x' | 'z' | 'dashTimer' | 'stunTimer'>,
+  curse: ConflictCurseState
+): {
+  collided: boolean;
+  nx: number;
+  nz: number;
+  overlap: number;
+  triggeredCurse: boolean;
+  bumperId: string | null;
+} {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const d = Math.hypot(dx, dz);
+  const minDist = PLAYER_RADIUS * 2.02;
+
+  if (d >= minDist) {
+    return { collided: false, nx: 0, nz: 0, overlap: 0, triggeredCurse: false, bumperId: null };
+  }
+
+  const nx = d > 0.0001 ? dx / d : 1;
+  const nz = d > 0.0001 ? dz / d : 0;
+  const overlap = minDist - d;
+
+  const canStun = a.stunTimer <= 0.15 && b.stunTimer <= 0.15;
+  const triggeredCurse = canStun && arePlayersCursed(curse, a.id, b.id);
+
+  let bumperId: string | null = null;
+  if (a.dashTimer > 0 && b.dashTimer <= 0) bumperId = a.id;
+  else if (b.dashTimer > 0 && a.dashTimer <= 0) bumperId = b.id;
+
+  return { collided: true, nx, nz, overlap, triggeredCurse, bumperId };
 }
 
 /**
