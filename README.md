@@ -1,0 +1,85 @@
+# Kaos Chef — Cooperativo 3D
+
+Juego cooperativo 3D estilo Overcooked para **hasta 4 chefs** (humanos y/o bots aliados): cocina, pica, lava platos, esquiva la lava, sobrevive al Jefe Espagueti y coordina al equipo por **chat de voz WebRTC**. Incluye 3 niveles, vista de Administrador en vivo, evaluación entre jugadores y tabla analítica final con radar y exportación CSV.
+
+## Demo pública
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Crosszzzzz/kaos-chef)
+
+- El servicio corre en **Render** (plan gratuito, con WebSockets). Si nadie jugó en los últimos 15 minutos, la primera carga puede tardar ~1 minuto en despertar.
+- El chat de voz usa **WebRTC P2P** (audio directo entre navegadores, señalizado por el WebSocket de la sala). Hay que abrir el link por **HTTPS**, permitir el micrófono y usar Chrome, Edge o Firefox. La tecla `M` prende/apaga el micrófono.
+
+## Cómo jugar con amigos
+
+1. Entrá al link público y tocá **Jugar** (o abrí `?room=CODIGO` para entrar directo a una sala).
+2. Compartí el **código de sala** (botón de sala en la pantalla de inicio) o el link con `?room=CODIGO`.
+3. Hasta 4 chefs por sala; los espacios libres se completan con bots aliados.
+4. Tocá el botón **Voz** (o `M`) para activar tu micrófono. En el HUD vas a ver `Hablando (N)` y los chefs muestran un indicador cuando hablan.
+
+## Controles
+
+| Tecla | Acción |
+| --- | --- |
+| `W A S D` / flechas | Mover chef |
+| `E` / `Espacio` | Usar estación / recoger / soltar / entregar |
+| `Shift` | Dash |
+| `C` | Ping `¡Aquí!` |
+| `M` | Activar / silenciar micrófono |
+| `P` / `Esc` | Pausa |
+
+## Stack
+
+- React 19 + Vite 8 + TypeScript + Tailwind CSS 4
+- Three.js (escena 3D, modelos y texturas procedurales, jefe y efectos)
+- Express + `ws` (servidor autoritativo de salas a 30 Hz y señalización)
+- WebRTC mesh con patrón *perfect negotiation* (voz P2P, STUN público)
+
+## Desarrollo local
+
+Requisitos: Node.js 22.12+.
+
+```bash
+npm install
+npm run dev
+# http://localhost:3000
+```
+
+Build de producción:
+
+```bash
+npm run build
+NODE_ENV=production npm start
+```
+
+## Pruebas y verificación
+
+```bash
+npm run lint   # TypeScript
+npm test       # reglas de juego y niveles (node:test)
+npm run build  # bundle cliente + servidor
+```
+
+## Despliegue en Render
+
+El repo incluye `render.yaml` (Blueprint) con el servicio `kaos-chef`:
+
+- Build: `npm install --include=dev && npm run build`
+- Start: `npm start`
+- Health check: `/api/health`
+- Plan gratuito, región Virginia, `NODE_ENV=production`
+
+Con el botón **Deploy to Render** se crea el servicio automáticamente al conectar la cuenta de GitHub. Cada push a `main` redeploya.
+
+## Estructura
+
+```text
+server.ts                 Servidor Express + WebSocket (salas, bots, simulación 30 Hz, señalización WebRTC)
+src/shared/               Tipos, niveles, reglas de juego compartidas y tests
+src/game/                 Motor 3D (KitchenEngine), modelos, texturas, audio procedural y chat de voz
+src/components/           Pantallas de inicio, HUD, panel Admin, evaluación, analítica y ayuda
+render.yaml               Blueprint de Render
+```
+
+## Créditos
+
+Enrique Cuellar — desarrollo (Three.js).
