@@ -16,6 +16,7 @@ import { AdminPanel } from './components/AdminPanel';
 import { PeerEvalModal } from './components/PeerEvalModal';
 import { AnalyticsModal } from './components/AnalyticsModal';
 import { HowToPlayModal } from './components/HowToPlayModal';
+import { LobbyScreen } from './components/LobbyScreen';
 import { Play, RotateCcw } from 'lucide-react';
 
 interface CalloutView {
@@ -50,7 +51,7 @@ export default function App() {
   const localInputRef = useRef<{ mx: number; mz: number; seq: number }>({ mx: 0, mz: 0, seq: 0 });
   const inputSeqRef = useRef(0);
   const keysRef = useRef<Set<string>>(new Set());
-  const pendingJoinRef = useRef<{ role: Role; name: string; roomCode: string; botCount: number } | null>(null);
+  const pendingJoinRef = useRef<{ role: Role; name: string; roomCode: string } | null>(null);
   const autoStartRef = useRef<'none' | 'play' | 'admin'>('none');
 
   localPlayerIdRef.current = playerId;
@@ -110,6 +111,10 @@ export default function App() {
 
       ws.onopen = () => {
         setConnError(null);
+        const params = new URLSearchParams(window.location.search);
+        const autoRoom =
+          (params.get('room') || 'KAOS1').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) ||
+          'KAOS1';
         const pending = pendingJoinRef.current;
         if (pending) {
           ws.send(
@@ -118,24 +123,22 @@ export default function App() {
               roomCode: pending.roomCode,
               name: pending.name,
               role: pending.role,
-              botFill: pending.botCount,
             } satisfies ClientMessage)
           );
         } else if (autoStartRef.current === 'admin') {
           setRole('admin');
           setJoined(true);
-          ws.send(JSON.stringify({ type: 'join', roomCode: 'KAOS1', name: 'Admin', role: 'admin', botFill: 4 } satisfies ClientMessage));
+          ws.send(JSON.stringify({ type: 'join', roomCode: autoRoom, name: 'Admin', role: 'admin' } satisfies ClientMessage));
           ws.send(JSON.stringify({ type: 'start_game', levelIndex: 0 } satisfies ClientMessage));
           autoStartRef.current = 'none';
         } else if (autoStartRef.current === 'play') {
           setRole('player');
           setJoined(true);
-          ws.send(JSON.stringify({ type: 'join', roomCode: 'KAOS1', name: 'Lima', role: 'player', botFill: 3 } satisfies ClientMessage));
-          ws.send(JSON.stringify({ type: 'start_game', levelIndex: 0 } satisfies ClientMessage));
+          ws.send(JSON.stringify({ type: 'join', roomCode: autoRoom, name: 'Lima', role: 'player' } satisfies ClientMessage));
           autoStartRef.current = 'none';
         } else {
-          // Join public showcase room as spectator in title phase so the 3D kitchen is alive immediately!
-          ws.send(JSON.stringify({ type: 'join', roomCode: 'KAOS1', name: 'Invitado', role: 'admin', botFill: 4 } satisfies ClientMessage));
+          // Join the room in title phase so the live 3D kitchen renders behind the title screen.
+          ws.send(JSON.stringify({ type: 'join', roomCode: autoRoom, name: 'Invitado', role: 'admin' } satisfies ClientMessage));
         }
       };
 
@@ -196,38 +199,30 @@ export default function App() {
   }, [joined, snap]);
 
   const handleEnter = useCallback(
-    (selectedRole: Role, name: string, code: string, botCount: number) => {
+    (selectedRole: Role, name: string, code: string) => {
       gameAudio.unlock();
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
       keysRef.current.clear();
-      pendingJoinRef.current = { role: selectedRole, name, roomCode: code, botCount };
+      pendingJoinRef.current = { role: selectedRole, name, roomCode: code };
       setRole(selectedRole);
       setPlayerName(name);
       setRoomCode(code);
       setJoined(true);
       setFollowPlayerId(null);
-      sendMessage({ type: 'join', roomCode: code, name, role: selectedRole, botFill: botCount });
-      sendMessage({ type: 'start_game', levelIndex: snap?.levelIndex ?? 0 });
+      sendMessage({ type: 'join', roomCode: code, name, role: selectedRole });
     },
-    [sendMessage, snap?.levelIndex]
+    [sendMessage]
   );
 
-  // Switch seamlessly between Player and Admin Spectator mode
-  const handleSwitchRole = useCallback(() => {
-    const nextRole: Role = role === 'admin' ? 'player' : 'admin';
-    setRole(nextRole);
+  const handleLeave = useCallback(() => {
+    pendingJoinRef.current = null;
+    keysRef.current.clear();
+    sendMessage({ type: 'leave' });
+    setJoined(false);
     setFollowPlayerId(null);
-    pendingJoinRef.current = { role: nextRole, name: playerName, roomCode, botCount: nextRole === 'admin' ? 4 : 3 };
-    sendMessage({
-      type: 'join',
-      roomCode,
-      name: nextRole === 'admin' ? 'Admin' : playerName,
-      role: nextRole,
-      botFill: nextRole === 'admin' ? 4 : 3,
-    });
-  }, [playerName, role, roomCode, sendMessage]);
+  }, [sendMessage]);
 
   // Instant movement input dispatch on keydown/keyup + fast 35ms sync heartbeat
   useEffect(() => {
@@ -262,16 +257,16 @@ export default function App() {
       // Start from title screen via Enter/Space
       if (!joined && (e.code === 'Enter' || e.code === 'Space')) {
         e.preventDefault();
-        handleEnter('player', playerName || 'Chef', roomCode || 'KAOS1', 3);
+        handleEnter('player', playerName || 'Chef', roomCode || 'KAOS1');
         return;
       }
 
       if (e.code === 'Escape' || e.code === 'KeyP') {
-        if (joined) sendMessage({ type: 'pause_toggle' });
+        if (joined && role === 'admin') sendMessage({ type: 'pause_toggle' });
         return;
       }
       if (e.code === 'KeyM' && !e.repeat) {
-        voiceHandlersRef.current.toggleMic();
+        if (joined) voiceHandlersRef.current.toggleMic();
         return;
       }
 
@@ -330,6 +325,8 @@ export default function App() {
     };
   }, [handleEnter, joined, playerName, role, roomCode, sendMessage, snap?.phase]);
 
+  const isAdmin = role === 'admin';
+
   const handleToggleMute = () => {
     const next = !muted;
     setMuted(next);
@@ -348,7 +345,7 @@ export default function App() {
     sendMessage({ type: 'submit_peer_eval', ratings });
   };
 
-  const showTitle = !joined || !snap || snap.phase === 'title';
+  const showTitle = !joined || !snap;
 
   return (
     <main className="relative w-full h-full overflow-hidden bg-[#1b0e08]">
@@ -394,13 +391,28 @@ export default function App() {
         />
       )}
 
+      {/* Player waiting lobby (admin starts the match) */}
+      {!showTitle && snap && snap.phase === 'title' && !isAdmin && (
+        <LobbyScreen
+          snap={snap}
+          localPlayerId={playerId}
+          micEnabled={voice.micEnabled}
+          micMuted={voice.micMuted}
+          speaking={voice.speaking}
+          voiceError={voice.voiceError}
+          peerCount={voice.peerCount}
+          onToggleMic={voice.toggleMic}
+          onLeave={handleLeave}
+        />
+      )}
+
       {/* Active Gameplay / Admin Spectator HUD */}
-      {!showTitle && snap && (
+      {!showTitle && snap && snap.phase !== 'title' && (
         <>
           <PlayerHud
             snap={snap}
             localPlayerId={playerId}
-            isAdmin={role === 'admin'}
+            isAdmin={isAdmin}
             muted={muted}
             micEnabled={voice.micEnabled}
             micMuted={voice.micMuted}
@@ -414,48 +426,42 @@ export default function App() {
             onOpenEval={() => sendMessage({ type: 'open_peer_eval' })}
             onOpenHelp={() => setShowHelp(true)}
             onChangeLevel={(idx) => sendMessage({ type: 'change_level', levelIndex: idx })}
-            onSwitchRole={handleSwitchRole}
           />
 
           {showHelp && <HowToPlayModal onClose={() => setShowHelp(false)} />}
-
-          {role === 'admin' && snap.phase === 'playing' && (
-            <AdminPanel
-              snap={snap}
-              followPlayerId={followPlayerId}
-              onSetFollow={setFollowPlayerId}
-              onSetScore={handleSetScore}
-              onApplySuggestion={handleApplySuggestion}
-              onTriggerCurse={() => sendMessage({ type: 'trigger_curse' })}
-              onSetBotCount={(count) => sendMessage({ type: 'set_bot_count', count })}
-              onOpenAnalytics={() => sendMessage({ type: 'open_analytics' })}
-            />
-          )}
 
           {/* Pause Modal */}
           {snap.phase === 'paused' && (
             <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#170904]/80">
               <div className="w-full max-w-xs p-6 rounded-3xl bg-[#2c150b] border-[3px] border-[#f7b924] shadow-2xl flex flex-col items-center gap-4">
                 <h2 className="font-display font-bold text-3xl text-[#fff5e6]">Pausa</h2>
+                {isAdmin ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => sendMessage({ type: 'pause_toggle' })}
+                      className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#65c42e] text-[#17280a] font-display font-bold text-lg border-2 border-[#1a0b05] shadow-[0_4px_0_#1a0b05] cursor-pointer"
+                    >
+                      <Play className="w-5 h-5 fill-current" />
+                      Continuar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => sendMessage({ type: 'reset_room' })}
+                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-[#3d1f11] text-[#ffe3bf] font-display font-bold text-sm cursor-pointer hover:bg-[#522a17]"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      Reiniciar
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-center text-xs font-bold text-[#ffdcb0]/85 leading-relaxed">
+                    El admin pausó la partida. Esperá a que la reanude.
+                  </p>
+                )}
                 <button
                   type="button"
-                  onClick={() => sendMessage({ type: 'pause_toggle' })}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#65c42e] text-[#17280a] font-display font-bold text-lg border-2 border-[#1a0b05] shadow-[0_4px_0_#1a0b05] cursor-pointer"
-                >
-                  <Play className="w-5 h-5 fill-current" />
-                  Continuar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendMessage({ type: 'reset_room' })}
-                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-[#3d1f11] text-[#ffe3bf] font-display font-bold text-sm cursor-pointer hover:bg-[#522a17]"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Reiniciar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setJoined(false)}
+                  onClick={handleLeave}
                   className="text-xs font-bold text-[#ffd89e]/80 hover:text-[#fff6ea] cursor-pointer"
                 >
                   Salir al inicio
@@ -469,6 +475,7 @@ export default function App() {
             <PeerEvalModal
               snap={snap}
               localPlayerId={playerId}
+              isAdmin={isAdmin}
               onSubmit={handleSubmitPeerEval}
               onSkip={() => sendMessage({ type: 'open_analytics' })}
             />
@@ -478,12 +485,34 @@ export default function App() {
           {snap.phase === 'analytics' && (
             <AnalyticsModal
               snap={snap}
+              isAdmin={isAdmin}
               onNextLevel={(lvl) => sendMessage({ type: 'change_level', levelIndex: lvl })}
               onResetAll={() => sendMessage({ type: 'reset_room' })}
               onResume={() => sendMessage({ type: 'start_game' })}
             />
           )}
         </>
+      )}
+
+      {/* Admin Panel: lobby (title), live evaluation, and pause phases */}
+      {!showTitle && snap && isAdmin && snap.phase !== 'peer_eval' && snap.phase !== 'analytics' && (
+        <AdminPanel
+          snap={snap}
+          followPlayerId={followPlayerId}
+          micEnabled={voice.micEnabled}
+          micMuted={voice.micMuted}
+          speaking={voice.speaking}
+          voiceError={voice.voiceError}
+          peerCount={voice.peerCount}
+          onToggleMic={voice.toggleMic}
+          onSetFollow={setFollowPlayerId}
+          onSetScore={handleSetScore}
+          onApplySuggestion={handleApplySuggestion}
+          onTriggerCurse={() => sendMessage({ type: 'trigger_curse' })}
+          onStartGame={(levelIndex) => sendMessage({ type: 'start_game', levelIndex })}
+          onEndLevel={() => sendMessage({ type: 'end_level' })}
+          onOpenAnalytics={() => sendMessage({ type: 'open_analytics' })}
+        />
       )}
     </main>
   );

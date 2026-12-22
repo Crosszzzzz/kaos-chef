@@ -85,7 +85,6 @@ interface RoomState {
   ordersCompleted: number;
   ordersFailed: number;
   combo: number;
-  botCount: number;
   stations: StationState[];
   platforms: MovingPlatformState[];
   players: PlayerState[];
@@ -103,7 +102,6 @@ interface RoomState {
   levelScores: Array<{ level: number; score: number; completed: number; failed: number }>;
   clients: Map<string, ConnectedClient>;
   lastActiveAt: number;
-  botMemory: Map<string, { targetId: string | null; cooldown: number; wanderAngle: number }>;
 }
 
 const rooms = new Map<string, RoomState>();
@@ -156,7 +154,7 @@ function createStations(levelIndex: number): StationState[] {
   return stations;
 }
 
-function createPlayer(id: string, name: string, slotIdx: number, isBot: boolean, levelIndex: number): PlayerState {
+function createPlayer(id: string, name: string, slotIdx: number, levelIndex: number): PlayerState {
   const level = LEVELS[levelIndex];
   const palette = PLAYER_PALETTE[slotIdx % PLAYER_PALETTE.length];
   const spawn = level.spawns[slotIdx % level.spawns.length];
@@ -166,7 +164,6 @@ function createPlayer(id: string, name: string, slotIdx: number, isBot: boolean,
     name: name || palette.name,
     color: palette.color,
     hatColor: palette.hatColor,
-    isBot,
     connected: true,
     role: 'player',
     x: pos.x,
@@ -213,7 +210,6 @@ function getOrCreateRoom(code: string): RoomState {
     ordersCompleted: 0,
     ordersFailed: 0,
     combo: 0,
-    botCount: 3,
     stations: createStations(0),
     platforms: level.platforms.map((p) => ({ ...p, x: p.baseX, z: p.baseZ, vx: 0, vz: 0 })),
     players: [],
@@ -239,39 +235,9 @@ function getOrCreateRoom(code: string): RoomState {
     levelScores: [],
     clients: new Map(),
     lastActiveAt: Date.now(),
-    botMemory: new Map(),
   };
-  syncBotFill(room);
   rooms.set(clean, room);
   return room;
-}
-
-function syncBotFill(room: RoomState) {
-  const humans = room.players.filter((p) => !p.isBot);
-  const desiredBots = clamp(room.botCount, 0, Math.max(0, 4 - humans.length));
-  const currentBots = room.players.filter((p) => p.isBot);
-
-  // Add bots if needed
-  while (currentBots.length < desiredBots) {
-    const usedNames = new Set(room.players.map((p) => p.name));
-    const slot = room.players.length;
-    const baseName = PLAYER_PALETTE[slot % PLAYER_PALETTE.length].name;
-    const botName = usedNames.has(baseName) ? `Chef ${slot + 1}` : baseName;
-    const bot = createPlayer(`bot_${shortId()}`, botName, slot, true, room.levelIndex);
-    room.players.push(bot);
-    currentBots.push(bot);
-  }
-  // Remove excess bots if needed
-  while (currentBots.length > desiredBots) {
-    const dropped = currentBots.pop()!;
-    room.players = room.players.filter((p) => p.id !== dropped.id);
-    room.botMemory.delete(dropped.id);
-  }
-  // Re-color cleanly by slot if needed
-  room.players.forEach((p, idx) => {
-    p.color = PLAYER_PALETTE[idx % PLAYER_PALETTE.length].color;
-    p.hatColor = PLAYER_PALETTE[idx % PLAYER_PALETTE.length].hatColor;
-  });
 }
 
 function loadLevel(room: RoomState, levelIndex: number, keepScores = true) {
@@ -409,7 +375,7 @@ function handleInteract(room: RoomState, p: PlayerState) {
   if (p.stunTimer > 0 || p.respawnTimer > 0) return;
 
   // Check cooperative handoff if standing close to another empty-handed chef
-  if (p.heldItem && !p.isBot) {
+  if (p.heldItem) {
     for (const other of room.players) {
       if (other.id === p.id || other.heldItem || other.stunTimer > 0) continue;
       if (dist2D(p.x, p.z, other.x, other.z) < 1.25) {
@@ -666,185 +632,16 @@ function handleInteract(room: RoomState, p: PlayerState) {
   }
 }
 
-/**
- * Simple cooperative AI chef behavior so solo play and admin spectator mode
- * showcase bustling Overcooked teamwork, cooking, fires, and occasional conflict curses!
- */
-function driveBot(room: RoomState, p: PlayerState, dt: number): { mx: number; mz: number; interact: boolean; dash: boolean } {
+function finishLevel(room: RoomState) {
   const level = LEVELS[room.levelIndex];
-  let mem = room.botMemory.get(p.id);
-  if (!mem) {
-    mem = { targetId: null, cooldown: 0, wanderAngle: Math.random() * Math.PI * 2 };
-    room.botMemory.set(p.id, mem);
-  }
-  mem.cooldown = Math.max(0, mem.cooldown - dt);
-
-  // If idling briefly on purpose occasionally, creates realistic -Liderazgo cues for Admin!
-  const isLazyBot = room.players.indexOf(p) === room.players.length - 1;
-  if (isLazyBot && Math.sin(room.elapsedTime * 0.22) > 0.72) {
-    return { mx: 0, mz: 0, interact: false, dash: false };
-  }
-
-  let goalStation: StationState | null = null;
-  let interact = false;
-  let dash = false;
-
-  // Priority 1: Put out any burning stove fire!
-  const burning = room.stations.find((s) => s.fireActive);
-  if (burning && !p.heldItem) {
-    goalStation = burning;
-  }
-
-  // Priority 2: If holding a plate with matching dish -> serve!
-  if (!goalStation && p.heldItem?.kind === 'plate') {
-    const readyDish = p.heldItem.contents ? matchDishFromContents(p.heldItem.contents) : null;
-    if (readyDish && room.orders.some((o) => o.dishId === readyDish)) {
-      goalStation = room.stations.find((s) => s.type === 'serve') || null;
-    } else if (p.heldItem.contents && p.heldItem.contents.length > 0 && !readyDish) {
-      // Grab next missing ingredient for an active order
-      const matchingOrder = room.orders.find((o) =>
-        p.heldItem!.contents!.every((c) => RECIPES[o.dishId].ingredients.includes(c))
-      );
-      if (matchingOrder) {
-        const needed = RECIPES[matchingOrder.dishId].ingredients.find(
-          (i) => !p.heldItem!.contents!.includes(i)
-        );
-        if (needed === 'tomato_chopped') {
-          const choppedOnBoard = room.stations.find((s) => s.item?.ingredient === 'tomato_chopped');
-          const cookedSoup = room.stations.find(
-            (s) => s.type === 'stove' && s.item?.kind === 'pot' && (s.item.cookProgress || 0) >= 0.98 && !s.item.burnt
-          );
-          goalStation = choppedOnBoard || cookedSoup || null;
-        } else if (needed === 'lettuce_chopped') {
-          goalStation = room.stations.find((s) => s.item?.ingredient === 'lettuce_chopped') || null;
-        } else if (needed === 'pasta_cooked' || needed === 'meat_cooked') {
-          goalStation = room.stations.find(
-            (s) => s.type === 'stove' && s.item?.kind === 'pot' && (s.item.cookProgress || 0) >= 0.98 && !s.item.burnt
-          ) || null;
-        }
-      }
-      if (!goalStation) {
-        goalStation = room.stations.find((s) => s.type === 'trash') || null;
-      }
-    } else {
-      // Empty plate: scoop finished item from stove or cutting board
-      const cookedStove = room.stations.find(
-        (s) => s.type === 'stove' && s.item?.kind === 'pot' && (s.item.cookProgress || 0) >= 0.98 && !s.item.burnt
-      );
-      const choppedBoard = room.stations.find(
-        (s) => s.type === 'cutting_board' && s.item?.ingredient && s.item.ingredient.endsWith('_chopped')
-      );
-      goalStation = cookedStove || choppedBoard || null;
-    }
-  }
-
-  // Priority 3: Holding ingredient -> chop or cook
-  if (!goalStation && p.heldItem?.kind === 'ingredient' && p.heldItem.ingredient) {
-    const ing = p.heldItem.ingredient;
-    if (chopIngredient(ing)) {
-      goalStation = room.stations.find((s) => s.type === 'cutting_board' && !s.item) || null;
-    } else if (cookIngredient(ing)) {
-      goalStation = room.stations.find((s) => s.type === 'stove' && s.item?.kind === 'pot' && (!s.item.contents || s.item.contents.length === 0) && !s.item.burnt) || null;
-    } else {
-      goalStation = room.stations.find((s) => s.type === 'counter' && !s.item) || null;
-    }
-  }
-
-  // Priority 4: Empty-handed -> grab cooked pot, chop waiting item, wash dishes, or grab raw ingredient
-  if (!goalStation && !p.heldItem) {
-    const burntPot = room.stations.find((s) => s.type === 'stove' && s.item?.burnt);
-    const waitingBoard = room.stations.find((s) => s.type === 'cutting_board' && s.item?.kind === 'ingredient' && chopIngredient(s.item.ingredient || 'tomato'));
-    const readyBoard = room.stations.find((s) => s.type === 'cutting_board' && s.item?.kind === 'ingredient' && s.item.ingredient?.endsWith('_chopped'));
-    const readyStove = room.stations.find((s) => s.type === 'stove' && s.item?.kind === 'pot' && (s.item.cookProgress || 0) >= 0.98 && !s.item.burnt);
-    const rack = room.stations.find((s) => s.type === 'plate_rack' && s.cleanPlates > 0);
-    const sink = room.stations.find((s) => s.type === 'sink' && s.dirtyPlates > 0);
-
-    if (burntPot) goalStation = burntPot;
-    else if (readyStove && rack) goalStation = rack;
-    else if (readyBoard && rack) goalStation = rack;
-    else if (waitingBoard) goalStation = waitingBoard;
-    else if (sink && Math.random() < 0.35) goalStation = sink;
-    else if (room.orders.length > 0) {
-      const order = room.orders[Math.abs(p.name.charCodeAt(0)) % room.orders.length];
-      const crateType =
-        order.dishId === 'salad'
-          ? Math.random() < 0.5 ? 'crate_lettuce' : 'crate_tomato'
-          : order.dishId === 'pasta_dish'
-            ? 'crate_pasta'
-            : order.dishId === 'burger'
-              ? 'crate_meat'
-              : 'crate_tomato';
-      goalStation = room.stations.find((s) => s.type === crateType) || null;
-    }
-  }
-
-  if (!goalStation) {
-    mem.wanderAngle += (Math.random() - 0.5) * dt * 2;
-    return {
-      mx: Math.cos(mem.wanderAngle) * 0.45,
-      mz: Math.sin(mem.wanderAngle) * 0.45,
-      interact: false,
-      dash: false,
-    };
-  }
-
-  const target = gridToWorld(goalStation.gx, goalStation.gz, level.cols, level.rows);
-  const dx = target.x - p.x;
-  const dz = target.z - p.z;
-  const d = Math.hypot(dx, dz);
-
-  if (d < TILE_SIZE * 1.25) {
-    p.angle = Math.atan2(dx, dz);
-    if (mem.cooldown <= 0) {
-      interact = true;
-      mem.cooldown = 0.55;
-    }
-    return { mx: 0, mz: 0, interact, dash: false };
-  }
-
-  let mx = dx / d;
-  let mz = dz / d;
-
-  // Smart safe routing across moving-bridge chasms so bots don't repeatedly fall into lava
-  if (level.platforms.length > 0) {
-    // On Level 2, if goal is on the opposite island and bridge isn't directly docked in front, route via safe south corridor (gz=6)
-    const crossingSides = (p.x < -1.8 && target.x > 1.8) || (p.x > 1.8 && target.x < -1.8);
-    if (room.levelIndex === 1 && crossingSides && p.z < 2.8) {
-      const southZ = gridToWorld(4, 6, level.cols, level.rows).z;
-      const laneX = p.x < 0 ? gridToWorld(4, 6, level.cols, level.rows).x : gridToWorld(9, 6, level.cols, level.rows).x;
-      // First go down to the south corridor on our own side; once aligned, head across
-      const wx = Math.abs(p.z - southZ) > 0.75 ? laneX : target.x;
-      const wz = Math.abs(p.z - southZ) > 0.75 ? southZ : southZ;
-      const wdx = wx - p.x;
-      const wdz = wz - p.z;
-      const wd = Math.max(0.01, Math.hypot(wdx, wdz));
-      mx = wdx / wd;
-      mz = wdz / wd;
-      dash = false;
-    }
-
-    // Never dash near a gap and stop safely if any lookahead step enters open lava
-    const checkNearGap = [0.65, 1.15, 1.65].some((dist) =>
-      isOverGap(p.x + mx * dist, p.z + mz * dist, room.stations, room.platforms, level.cols, level.rows, 0.14)
-    );
-    if (checkNearGap) {
-      dash = false;
-      const immediateGap = isOverGap(
-        p.x + mx * 0.75,
-        p.z + mz * 0.75,
-        room.stations,
-        room.platforms,
-        level.cols,
-        level.rows,
-        0.14
-      );
-      if (immediateGap) {
-        return { mx: 0, mz: 0, interact: false, dash: false };
-      }
-    }
-  }
-
-  return { mx, mz, interact: false, dash };
+  room.levelScores.push({
+    level: level.id,
+    score: room.score,
+    completed: room.ordersCompleted,
+    failed: room.ordersFailed,
+  });
+  pushEvent(room, 'level_clear');
+  room.phase = 'peer_eval';
 }
 
 function tickRoom(room: RoomState, dt: number) {
@@ -871,46 +668,23 @@ function tickRoom(room: RoomState, dt: number) {
     return;
   }
 
-  const isPlaying = room.phase === 'playing';
-
-  // In title screen, animate chefs idly around the kitchen for a living world feel!
-  if (room.phase === 'title') {
-    for (let i = 0; i < room.players.length; i++) {
-      const p = room.players[i];
-      const angle = room.elapsedTime * 0.6 + i * 1.6;
-      const moveX = Math.cos(angle) * 0.35;
-      const moveZ = Math.sin(angle * 0.8) * 0.25;
-      p.vx = moveX * 2.2;
-      p.vz = moveZ * 2.2;
-      p.angle = Math.atan2(p.vx, p.vz);
-      const col = resolveStationCollisions(p.x + p.vx * dt, p.z + p.vz * dt, 0.42, room.stations, room.platforms, level.cols, level.rows);
-      p.x = col.x;
-      p.z = col.z;
-    }
+  // Lobby/title phase: players wait at spawns while the admin prepares the match.
+  if (room.phase !== 'playing') {
     return;
   }
 
   // Level timer countdown
-  if (isPlaying) {
-    room.timeLeft = Math.max(0, room.timeLeft - dt);
-    if (room.timeLeft <= 0) {
-      room.levelScores.push({
-        level: level.id,
-        score: room.score,
-        completed: room.ordersCompleted,
-        failed: room.ordersFailed,
-      });
-      pushEvent(room, 'level_clear');
-      room.phase = 'peer_eval';
-      return;
-    }
+  room.timeLeft = Math.max(0, room.timeLeft - dt);
+  if (room.timeLeft <= 0) {
+    finishLevel(room);
+    return;
   }
 
   // Order spawning & expiration
   room.orderSpawnTimer -= dt;
   if (room.orderSpawnTimer <= 0 && room.orders.length < 4) {
     spawnOrder(room);
-    room.orderSpawnTimer = Math.max(7.5, 14 - room.levelIndex * 2);
+    room.orderSpawnTimer = Math.max(10, 16 - room.levelIndex * 2);
   }
   for (let i = room.orders.length - 1; i >= 0; i--) {
     const o = room.orders[i];
@@ -1022,13 +796,11 @@ function tickRoom(room: RoomState, dt: number) {
       p.vx = 0;
       p.vz = 0;
       // Keep lastInputSeq synced so client stays clean while dead
-      if (!p.isBot) {
-        const cl = Array.from(room.clients.values()).find((c) => c.playerId === p.id);
-        if (cl) {
-          p.lastInputSeq = cl.input.lastSeq;
-          cl.input.interactQueued = false;
-          cl.input.dashQueued = false;
-        }
+      const cl = Array.from(room.clients.values()).find((c) => c.playerId === p.id);
+      if (cl) {
+        p.lastInputSeq = cl.input.lastSeq;
+        cl.input.interactQueued = false;
+        cl.input.dashQueued = false;
       }
       if (p.respawnTimer <= 0) {
         const safe = pickSafeRespawn(p.x, p.z, level.spawns, level.cols, level.rows, pIdx);
@@ -1056,30 +828,22 @@ function tickRoom(room: RoomState, dt: number) {
     let doInteract = false;
     let doDash = false;
 
-    if (p.isBot) {
-      const botIn = driveBot(room, p, dt);
-      mx = botIn.mx;
-      mz = botIn.mz;
-      doInteract = botIn.interact;
-      doDash = botIn.dash;
-    } else {
-      const cl = Array.from(room.clients.values()).find((c) => c.playerId === p.id);
-      if (cl) {
-        mx = clamp(cl.input.moveX, -1, 1);
-        mz = clamp(cl.input.moveZ, -1, 1);
-        p.lastInputSeq = cl.input.lastSeq;
-        doInteract = cl.input.interactQueued;
-        doDash = cl.input.dashQueued;
-        cl.input.interactQueued = false;
-        cl.input.dashQueued = false;
-        if (cl.input.pingQueued) {
-          p.pingTimer = 2.0;
-          p.pingLabel = cl.input.pingQueued;
-          cl.input.pingQueued = null;
-          p.counters.pingsSent += 1;
-          pushEvent(room, 'ping', p.x, p.z);
-          pushSuggestion(room, p, 'leadership', 5, 'Coordinó equipo');
-        }
+    const cl = Array.from(room.clients.values()).find((c) => c.playerId === p.id);
+    if (cl) {
+      mx = clamp(cl.input.moveX, -1, 1);
+      mz = clamp(cl.input.moveZ, -1, 1);
+      p.lastInputSeq = cl.input.lastSeq;
+      doInteract = cl.input.interactQueued;
+      doDash = cl.input.dashQueued;
+      cl.input.interactQueued = false;
+      cl.input.dashQueued = false;
+      if (cl.input.pingQueued) {
+        p.pingTimer = 2.0;
+        p.pingLabel = cl.input.pingQueued;
+        cl.input.pingQueued = null;
+        p.counters.pingsSent += 1;
+        pushEvent(room, 'ping', p.x, p.z);
+        pushSuggestion(room, p, 'leadership', 5, 'Coordinó equipo');
       }
     }
 
@@ -1261,7 +1025,6 @@ function buildSnapshot(room: RoomState): RoomSnapshot {
     ordersCompleted: room.ordersCompleted,
     ordersFailed: room.ordersFailed,
     combo: room.combo,
-    botCount: room.botCount,
     stations: room.stations,
     platforms: room.platforms,
     players: room.players,
@@ -1318,7 +1081,6 @@ function handleClientMessage(client: ConnectedClient, raw: string) {
       if (client.playerId) {
         const idx = prevRoom.players.findIndex((p) => p.id === client.playerId);
         if (idx !== -1) prevRoom.players.splice(idx, 1);
-        syncBotFill(prevRoom);
       }
       broadcastPeers(prevRoom);
     }
@@ -1331,18 +1093,13 @@ function handleClientMessage(client: ConnectedClient, raw: string) {
     room.lastActiveAt = Date.now();
 
     if (client.role === 'player') {
-      const slot = room.players.filter((p) => !p.isBot).length;
+      const slot = room.players.length;
       const pid = `p_${client.id}`;
-      const p = createPlayer(pid, client.name, slot, false, room.levelIndex);
+      const p = createPlayer(pid, client.name, slot, room.levelIndex);
       room.players.unshift(p);
       client.playerId = pid;
-      if (typeof msg.botFill === 'number') {
-        room.botCount = clamp(msg.botFill, 0, 3);
-      }
-      syncBotFill(room);
     } else {
       client.playerId = null;
-      syncBotFill(room);
     }
 
     room.clients.set(client.id, client);
@@ -1361,8 +1118,21 @@ function handleClientMessage(client: ConnectedClient, raw: string) {
   const room = rooms.get(client.roomCode);
   if (!room) return;
   room.lastActiveAt = Date.now();
+  const isAdmin = client.role === 'admin';
 
   switch (msg.type) {
+    case 'leave': {
+      room.clients.delete(client.id);
+      if (client.playerId) {
+        const idx = room.players.findIndex((p) => p.id === client.playerId);
+        if (idx !== -1) room.players.splice(idx, 1);
+        client.playerId = null;
+      }
+      client.roomCode = '';
+      broadcastPeers(room);
+      broadcastSnapshot(room);
+      break;
+    }
     case 'input': {
       client.input.moveX = clamp(Number(msg.moveX) || 0, -1, 1);
       client.input.moveZ = clamp(Number(msg.moveZ) || 0, -1, 1);
@@ -1375,39 +1145,49 @@ function handleClientMessage(client: ConnectedClient, raw: string) {
       break;
     }
     case 'start_game': {
+      if (!isAdmin) break;
+      const fromLobby = room.phase === 'title';
       if (typeof msg.levelIndex === 'number') {
-        loadLevel(room, msg.levelIndex, true);
-      } else if (room.phase === 'title' || room.phase === 'analytics' || room.phase === 'peer_eval') {
+        loadLevel(room, msg.levelIndex, !fromLobby);
+      } else if (fromLobby) {
+        loadLevel(room, room.levelIndex, false);
+      } else if (room.phase === 'analytics' || room.phase === 'peer_eval') {
         if (room.orders.length === 0) spawnOrder(room);
       }
       room.phase = 'playing';
       broadcastSnapshot(room);
       break;
     }
+    case 'end_level': {
+      if (!isAdmin) break;
+      if (room.phase === 'playing' || room.phase === 'paused') {
+        finishLevel(room);
+        broadcastSnapshot(room);
+      }
+      break;
+    }
     case 'pause_toggle': {
+      if (!isAdmin) break;
       if (room.phase === 'playing') room.phase = 'paused';
       else if (room.phase === 'paused') room.phase = 'playing';
       broadcastSnapshot(room);
       break;
     }
     case 'change_level': {
+      if (!isAdmin) break;
       loadLevel(room, msg.levelIndex, true);
       room.phase = 'playing';
       broadcastSnapshot(room);
       break;
     }
-    case 'set_bot_count': {
-      room.botCount = clamp(Number(msg.count) || 0, 0, 3);
-      syncBotFill(room);
-      broadcastSnapshot(room);
-      break;
-    }
     case 'trigger_curse': {
+      if (!isAdmin) break;
       activateRandomCurse(room);
       broadcastSnapshot(room);
       break;
     }
     case 'admin_set_score': {
+      if (!isAdmin) break;
       const target = room.players.find((p) => p.id === msg.playerId);
       if (target && (msg.metric === 'leadership' || msg.metric === 'stress' || msg.metric === 'conflict')) {
         target.adminScores[msg.metric] = clamp(Math.round(Number(msg.value) || 0), 0, 100);
@@ -1416,6 +1196,7 @@ function handleClientMessage(client: ConnectedClient, raw: string) {
       break;
     }
     case 'admin_apply_suggestion': {
+      if (!isAdmin) break;
       const sg = room.suggestions.find((s) => s.id === msg.suggestionId);
       if (sg && !sg.resolved) {
         sg.resolved = true;
@@ -1430,11 +1211,13 @@ function handleClientMessage(client: ConnectedClient, raw: string) {
       break;
     }
     case 'open_peer_eval': {
+      if (!isAdmin) break;
       room.phase = 'peer_eval';
       broadcastSnapshot(room);
       break;
     }
     case 'open_analytics': {
+      if (!isAdmin) break;
       room.phase = 'analytics';
       broadcastSnapshot(room);
       break;
@@ -1456,6 +1239,7 @@ function handleClientMessage(client: ConnectedClient, raw: string) {
       break;
     }
     case 'reset_room': {
+      if (!isAdmin) break;
       loadLevel(room, 0, false);
       room.phase = 'playing';
       broadcastSnapshot(room);
@@ -1514,7 +1298,6 @@ async function bootstrap() {
       if (client.playerId) {
         const idx = room.players.findIndex((p) => p.id === client.playerId);
         if (idx !== -1) room.players.splice(idx, 1);
-        syncBotFill(room);
       }
       broadcastPeers(room);
       broadcastSnapshot(room);

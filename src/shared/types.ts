@@ -152,7 +152,6 @@ export interface PlayerState {
   name: string;
   color: string;
   hatColor: string;
-  isBot: boolean;
   connected: boolean;
   role: 'player';
   x: number;
@@ -256,7 +255,6 @@ export interface RoomSnapshot {
   ordersCompleted: number;
   ordersFailed: number;
   combo: number;
-  botCount: number;
   stations: StationState[];
   platforms: MovingPlatformState[];
   players: PlayerState[];
@@ -276,7 +274,6 @@ export interface PlayerAnalyticsRow {
   playerId: string;
   name: string;
   color: string;
-  isBot: boolean;
   adminScores: MetricScores;
   peerAverage: MetricScores;
   telemetryScores: MetricScores;
@@ -287,12 +284,13 @@ export interface PlayerAnalyticsRow {
 }
 
 export type ClientMessage =
-  | { type: 'join'; roomCode: string; name: string; role: Role; botFill?: number }
+  | { type: 'join'; roomCode: string; name: string; role: Role }
+  | { type: 'leave' }
   | { type: 'input'; moveX: number; moveZ: number; seq?: number; interact?: boolean; dash?: boolean; ping?: string }
   | { type: 'start_game'; levelIndex?: number }
+  | { type: 'end_level' }
   | { type: 'pause_toggle' }
   | { type: 'change_level'; levelIndex: number }
-  | { type: 'set_bot_count'; count: number }
   | { type: 'trigger_curse' }
   | { type: 'admin_set_score'; playerId: string; metric: MetricKey; value: number }
   | { type: 'admin_apply_suggestion'; suggestionId: string; accept: boolean }
@@ -316,7 +314,7 @@ export const RECIPES: Record<DishId, RecipeDef> = {
     label: 'Sopa',
     ingredients: ['tomato_chopped'],
     points: 100,
-    timeLimit: 26,
+    timeLimit: 44,
     color: '#ef4444',
   },
   salad: {
@@ -324,7 +322,7 @@ export const RECIPES: Record<DishId, RecipeDef> = {
     label: 'Ensalada',
     ingredients: ['lettuce_chopped', 'tomato_chopped'],
     points: 130,
-    timeLimit: 28,
+    timeLimit: 48,
     color: '#22c55e',
   },
   pasta_dish: {
@@ -332,7 +330,7 @@ export const RECIPES: Record<DishId, RecipeDef> = {
     label: 'Pasta',
     ingredients: ['pasta_cooked', 'tomato_chopped'],
     points: 160,
-    timeLimit: 32,
+    timeLimit: 52,
     color: '#f59e0b',
   },
   burger: {
@@ -340,7 +338,7 @@ export const RECIPES: Record<DishId, RecipeDef> = {
     label: 'Burger',
     ingredients: ['bun', 'meat_cooked', 'lettuce_chopped'],
     points: 190,
-    timeLimit: 36,
+    timeLimit: 56,
     color: '#f97316',
   },
 };

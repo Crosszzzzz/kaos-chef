@@ -1,6 +1,6 @@
 # Kaos Chef — Cooperativo 3D
 
-Juego cooperativo 3D estilo Overcooked para **hasta 4 chefs** (humanos y/o bots aliados): cocina, pica, lava platos, esquiva la lava, sobrevive al Jefe Espagueti y coordina al equipo por **chat de voz WebRTC**. Incluye 3 niveles, vista de Administrador en vivo, evaluación entre jugadores y tabla analítica final con radar y exportación CSV.
+Juego cooperativo 3D estilo Overcooked para **hasta 4 chefs reales**: cocina, pica, lava platos, esquiva la lava, sobrevive al Jefe Espagueti y coordina al equipo por **chat de voz WebRTC**. Incluye 3 niveles de 60 segundos, un Administrador que inicia y termina cada nivel, evaluación entre jugadores y tabla analítica final con radar y exportación CSV.
 
 ## Demo pública
 
@@ -11,10 +11,11 @@ Juego cooperativo 3D estilo Overcooked para **hasta 4 chefs** (humanos y/o bots 
 
 ## Cómo jugar con amigos
 
-1. Entrá al link público y tocá **Jugar** (o abrí `?room=CODIGO` para entrar directo a una sala).
-2. Compartí el **código de sala** (botón de sala en la pantalla de inicio) o el link con `?room=CODIGO`.
-3. Hasta 4 chefs por sala; los espacios libres se completan con bots aliados.
-4. Tocá el botón **Voz** (o `M`) para activar tu micrófono. En el HUD vas a ver `Hablando (N)` y los chefs muestran un indicador cuando hablan.
+1. Un jugador entra como **Espectar (Admin)** desde la pantalla de inicio: es el anfitrión que elige el nivel y toca **Iniciar partida**.
+2. El resto toca **Jugar** (o abre `?room=CODIGO` para entrar directo a una sala) y espera en la sala de espera.
+3. Compartí el **código de sala** (botón de sala en la pantalla de inicio) o el link con `?room=CODIGO`. Hasta 4 chefs reales por sala, sin bots.
+4. Tocá el botón **Voz** (o `M`) para activar tu micrófono. En la sala de espera y en el HUD vas a ver `Hablando (N)` y los chefs muestran un indicador cuando hablan.
+5. El admin puede **Terminar nivel** en cualquier momento; luego se abre la evaluación del equipo y la tabla analítica para lanzar el siguiente nivel.
 
 ## Controles
 
@@ -25,7 +26,7 @@ Juego cooperativo 3D estilo Overcooked para **hasta 4 chefs** (humanos y/o bots 
 | `Shift` | Dash |
 | `C` | Ping `¡Aquí!` |
 | `M` | Activar / silenciar micrófono |
-| `P` / `Esc` | Pausa |
+| `P` / `Esc` | Pausa (solo admin) |
 
 ## Stack
 
@@ -73,7 +74,7 @@ Con el botón **Deploy to Render** se crea el servicio automáticamente al conec
 ## Estructura
 
 ```text
-server.ts                 Servidor Express + WebSocket (salas, bots, simulación 30 Hz, señalización WebRTC)
+server.ts                 Servidor Express + WebSocket (salas, ciclo de nivel del admin, simulación 30 Hz, señalización WebRTC)
 src/shared/               Tipos, niveles, reglas de juego compartidas y tests
 src/game/                 Motor 3D (KitchenEngine), modelos, texturas, audio procedural y chat de voz
 src/components/           Pantallas de inicio, HUD, panel Admin, evaluación, analítica y ayuda

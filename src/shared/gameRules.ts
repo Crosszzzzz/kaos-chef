@@ -528,7 +528,6 @@ export function buildAnalyticsRows(
       playerId: p.id,
       name: p.name,
       color: p.color,
-      isBot: p.isBot,
       adminScores: { ...p.adminScores },
       peerAverage,
       telemetryScores: { ...p.telemetryScores },

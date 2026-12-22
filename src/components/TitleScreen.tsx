@@ -1,17 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Eye, Play, Users } from 'lucide-react';
 import { Role } from '../shared/types';
 
 interface TitleScreenProps {
   defaultName: string;
   defaultRoom: string;
-  onEnter: (role: Role, name: string, roomCode: string, botCount: number) => void;
+  onEnter: (role: Role, name: string, roomCode: string) => void;
 }
 
 export function TitleScreen({ defaultName, defaultRoom, onEnter }: TitleScreenProps) {
   const [name, setName] = useState(defaultName);
   const [roomCode, setRoomCode] = useState(defaultRoom);
   const [showRoomOpts, setShowRoomOpts] = useState(false);
+
+  // Keep inputs in sync when the room code arrives from URL params or after leaving a room.
+  useEffect(() => {
+    setRoomCode(defaultRoom);
+  }, [defaultRoom]);
+  useEffect(() => {
+    setName(defaultName);
+  }, [defaultName]);
 
   return (
     <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-6 md:p-10">
@@ -115,7 +123,7 @@ export function TitleScreen({ defaultName, defaultRoom, onEnter }: TitleScreenPr
           <button
             type="button"
             data-start="true"
-            onClick={() => onEnter('player', name || 'Chef', roomCode || 'KAOS1', 3)}
+            onClick={() => onEnter('player', name || 'Chef', roomCode || 'KAOS1')}
             className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[#65c42e] hover:bg-[#72d637] active:translate-y-0.5 text-[#17280a] font-display font-bold text-xl border-[3px] border-[#1f1008] shadow-[0_5px_0_#1f1008] transition-transform cursor-pointer whitespace-nowrap"
           >
             <Play className="w-6 h-6 fill-current" />
@@ -124,13 +132,17 @@ export function TitleScreen({ defaultName, defaultRoom, onEnter }: TitleScreenPr
 
           <button
             type="button"
-            onClick={() => onEnter('admin', 'Admin', roomCode || 'KAOS1', 4)}
+            onClick={() => onEnter('admin', 'Admin', roomCode || 'KAOS1')}
             className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-[#f7b924] hover:bg-[#ffc63d] active:translate-y-0.5 text-[#2b1506] font-display font-bold text-lg border-[3px] border-[#1f1008] shadow-[0_5px_0_#1f1008] transition-transform cursor-pointer whitespace-nowrap"
           >
             <Eye className="w-5 h-5" />
             Espectar (Admin)
           </button>
         </div>
+
+        <p className="text-[#ffe3bf]/80 text-xs font-bold max-w-xs leading-snug">
+          El admin inicia y termina cada nivel · rondas de 60 segundos · 4 chefs por sala
+        </p>
       </div>
 
       {/* Flat borderless single-line key hint */}

@@ -5,6 +5,7 @@ import { MetricKey, MetricScores, RoomSnapshot } from '../shared/types';
 interface PeerEvalModalProps {
   snap: RoomSnapshot;
   localPlayerId: string | null;
+  isAdmin: boolean;
   onSubmit: (ratings: Record<string, MetricScores>) => void;
   onSkip: () => void;
 }
@@ -15,7 +16,7 @@ const LABELS: Record<MetricKey, { name: string; color: string }> = {
   conflict: { name: 'Conflictos', color: '#ff4d6d' },
 };
 
-export function PeerEvalModal({ snap, localPlayerId, onSubmit, onSkip }: PeerEvalModalProps) {
+export function PeerEvalModal({ snap, localPlayerId, isAdmin, onSubmit, onSkip }: PeerEvalModalProps) {
   const teammates = snap.players.filter((p) => p.id !== localPlayerId);
   const [ratings, setRatings] = useState<Record<string, MetricScores>>(() => {
     const init: Record<string, MetricScores> = {};
@@ -42,13 +43,15 @@ export function PeerEvalModal({ snap, localPlayerId, onSubmit, onSkip }: PeerEva
               {snap.levelName} · {snap.score} pts · {snap.ordersCompleted} entregados
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onSkip}
-            className="px-3 py-1.5 rounded-xl bg-[#1f0e07] text-[#ffdcb0] text-xs font-bold hover:bg-[#492514] cursor-pointer"
-          >
-            Saltar
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={onSkip}
+              className="px-3 py-1.5 rounded-xl bg-[#1f0e07] text-[#ffdcb0] text-xs font-bold hover:bg-[#492514] cursor-pointer"
+            >
+              Saltar
+            </button>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto thin-scroll p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5">

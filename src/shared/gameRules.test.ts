@@ -113,9 +113,9 @@ test('No-Touch Conflict curse triggers stun only when cursed pair collides', () 
   assert.equal(hitSafe.triggeredCurse, false);
 });
 
-test('levels are 30s bursts and chefs fade ghostly when overlapping', () => {
+test('levels are 60s rounds and chefs fade ghostly when overlapping', () => {
   for (const level of LEVELS) {
-    assert.equal(level.duration, 30, `Level ${level.id} must last 30 seconds`);
+    assert.equal(level.duration, 60, `Level ${level.id} must last 60 seconds`);
   }
   assert.equal(computeGhostFactor(2.5), 0);
   assert.ok(computeGhostFactor(0.8) > 0 && computeGhostFactor(0.8) < 1);
@@ -170,7 +170,6 @@ test('analytics rows blend admin, peers and telemetry accurately', () => {
     name: 'Lima',
     color: '#65c42e',
     hatColor: '#fff',
-    isBot: false,
     connected: true,
     role: 'player',
     x: 0, z: 0, vx: 0, vz: 0, angle: 0,

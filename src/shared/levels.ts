@@ -36,7 +36,7 @@ export const LEVELS: LevelDef[] = [
     subtitle: 'Cocina clásica · Sopa y Ensalada',
     cols: 12,
     rows: 8,
-    duration: 30,
+    duration: 60,
     allowedDishes: ['soup', 'salad'],
     grid: [
       '##SS#C#C##SS',
@@ -66,7 +66,7 @@ export const LEVELS: LevelDef[] = [
     subtitle: 'Puente móvil · Pasta y Sopa',
     cols: 14,
     rows: 8,
-    duration: 30,
+    duration: 60,
     allowedDishes: ['soup', 'salad', 'pasta_dish'],
     grid: [
       '##SS##~~##SS##',
@@ -108,7 +108,7 @@ export const LEVELS: LevelDef[] = [
     subtitle: 'Inferno total · Pasta y Burger',
     cols: 14,
     rows: 9,
-    duration: 30,
+    duration: 60,
     allowedDishes: ['pasta_dish', 'burger', 'soup'],
     grid: [
       '#SS#C#~~#C#SS#',

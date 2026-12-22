@@ -38,7 +38,6 @@ interface PlayerHudProps {
   onOpenEval: () => void;
   onOpenHelp: () => void;
   onChangeLevel: (idx: number) => void;
-  onSwitchRole: () => void;
 }
 
 function formatClock(sec: number): string {
@@ -65,7 +64,6 @@ export function PlayerHud({
   onOpenEval,
   onOpenHelp,
   onChangeLevel,
-  onSwitchRole,
 }: PlayerHudProps) {
   const curseActive = snap.curse.active;
   const cursedA = snap.players.find((p) => p.id === snap.curse.playerAId);
@@ -116,28 +114,30 @@ export function PlayerHud({
         {/* Right Cluster: Score + Timer + Compact Utility Buttons */}
         <div className="flex flex-col items-end gap-2 shrink-0">
           <div className="flex items-center gap-2 pointer-events-auto">
-            {/* Level quick switch segmented pill */}
-            <div className="hidden sm:flex items-center gap-1 p-1 rounded-xl bg-[#2a140a]/90 border border-[#f5b867]/30">
-              {[0, 1, 2].map((lvl) => (
-                <button
-                  key={lvl}
-                  type="button"
-                  tabIndex={-1}
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    onChangeLevel(lvl);
-                  }}
-                  aria-label={`Nivel ${lvl + 1}`}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-display font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                    snap.levelIndex === lvl
-                      ? 'bg-[#f7b924] text-[#281406]'
-                      : 'text-[#ffdcb0] hover:bg-[#422011]'
-                  }`}
-                >
-                  N{lvl + 1}
-                </button>
-              ))}
-            </div>
+            {/* Level quick switch segmented pill (admin only) */}
+            {isAdmin && (
+              <div className="hidden sm:flex items-center gap-1 p-1 rounded-xl bg-[#2a140a]/90 border border-[#f5b867]/30">
+                {[0, 1, 2].map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    tabIndex={-1}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onChangeLevel(lvl);
+                    }}
+                    aria-label={`Nivel ${lvl + 1}`}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-display font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      snap.levelIndex === lvl
+                        ? 'bg-[#f7b924] text-[#281406]'
+                        : 'text-[#ffdcb0] hover:bg-[#422011]'
+                    }`}
+                  >
+                    N{lvl + 1}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Score */}
             <div className="px-3 py-1.5 rounded-xl bg-[#2a140a]/92 border-2 border-[#f7b924]/70 text-center">
@@ -188,18 +188,20 @@ export function PlayerHud({
             >
               <HelpCircle className="w-5 h-5" />
             </button>
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label={snap.phase === 'paused' ? 'Reanudar' : 'Pausar'}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onTogglePause();
-              }}
-              className="w-10 h-10 rounded-xl bg-[#2a140a]/92 border-2 border-[#f5b867]/35 flex items-center justify-center text-[#ffe3bf] hover:bg-[#402011] cursor-pointer"
-            >
-              {snap.phase === 'paused' ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label={snap.phase === 'paused' ? 'Reanudar' : 'Pausar'}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onTogglePause();
+                }}
+                className="w-10 h-10 rounded-xl bg-[#2a140a]/92 border-2 border-[#f5b867]/35 flex items-center justify-center text-[#ffe3bf] hover:bg-[#402011] cursor-pointer"
+              >
+                {snap.phase === 'paused' ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+              </button>
+            )}
           </div>
 
           {/* Active No-Touch Conflict Warning Banner */}
@@ -278,30 +280,20 @@ export function PlayerHud({
             </button>
           )}
 
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onSwitchRole();
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#2a140a]/92 border-2 border-[#f5b867]/35 text-[#ffdcb0] hover:bg-[#3f1f10] text-xs font-display font-bold cursor-pointer whitespace-nowrap"
-          >
-            <span>{isAdmin ? 'Jugar' : 'Modo Admin'}</span>
-          </button>
-
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onOpenEval();
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#f7b924] border-2 border-[#2a140a] text-[#261306] hover:bg-[#ffc63d] text-xs font-display font-bold cursor-pointer whitespace-nowrap"
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Evaluar</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onOpenEval();
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#f7b924] border-2 border-[#2a140a] text-[#261306] hover:bg-[#ffc63d] text-xs font-display font-bold cursor-pointer whitespace-nowrap"
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span>Evaluar</span>
+            </button>
+          )}
         </div>
 
         {/* Tiny level indicator on bottom right (only when not admin drawer open) */}
